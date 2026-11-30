@@ -771,6 +771,38 @@
   box-shadow: 0 0 25px rgba(0, 229, 255, 0.6);
 }
 
+.subscription-refund-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 28px;
+  padding: 34px 8%;
+  border-top: 1px solid #d5e8ed;
+  background: linear-gradient(110deg, #f0fdfa, #eff7ff);
+}
+
+.subscription-refund-notice h2 {
+  margin: 8px 0 6px;
+  color: var(--text);
+  font-size: 19px;
+}
+
+.subscription-refund-notice p {
+  max-width: 720px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.subscription-refund-notice .section-kicker {
+  color: #078caa;
+}
+
+.subscription-refund-notice .button {
+  flex: 0 0 auto;
+}
+
 .footer {
   min-height: 100px;
   padding: 25px 8%;
@@ -1095,8 +1127,17 @@
 }
 
 .app[data-theme="dark"] .hero,
-.app[data-theme="dark"] .ordering-section {
+.app[data-theme="dark"] .ordering-section,
+.app[data-theme="dark"] .subscription-refund-notice {
   background: #0b1329;
+}
+
+.app[data-theme="dark"] .subscription-refund-notice {
+  border-color: var(--border);
+}
+
+.app[data-theme="dark"] .subscription-refund-notice .section-kicker {
+  color: #00e5ff;
 }
 
 .app[data-theme="dark"] .nav-links a,
@@ -1307,6 +1348,12 @@
 
   .cta-section {
     padding: 70px 6%;
+  }
+
+  .subscription-refund-notice {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 32px 6%;
   }
 
   .footer {

@@ -1,6 +1,7 @@
 import { cloneElement, isValidElement, useEffect, useRef, useState } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { API_BASE } from "./restaurantApi";
+import BrandLoadingScreen from "../components/BrandLoadingScreen";
 import {
   clearAuthSession,
   consumeLoginSubscriptionStatus,
@@ -124,7 +125,7 @@ export default function ProtectedRoute({ children, onboarding = false }) {
     };
   }, [location.pathname, onboarding, restaurantSelectionVersion]);
 
-  if (result.state === "checking") return <main className="auth-container"><p>Checking your TexOS account…</p></main>;
+  if (result.state === "checking") return <BrandLoadingScreen />;
   if (result.state === "unauthenticated") {
     const planId = localStorage.getItem("texos-pending-plan-id");
     const query = planId ? `?planId=${encodeURIComponent(planId)}` : "";

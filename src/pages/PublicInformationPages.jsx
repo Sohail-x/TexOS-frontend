@@ -136,25 +136,29 @@ const legalPages = {
     ],
   },
   "/refund-policy": {
-    title: "Refund & Cancellation Policy",
-    description: "Clear guidance on cancellations and refunds while online payments are not yet active on TexOS.",
-    intro: "TexOS aims to maintain transparent cancellation and refund practices in line with the Consumer Protection Act, 2019 and Indian e-commerce standards.",
+    title: "TexOS Subscription Refund Policy",
+    description: "Refund and cancellation terms for TexOS monthly and yearly subscription plans.",
+    intro: "This policy applies to TexOS subscription plans purchased by restaurant owners. Review the plan duration and price before payment. Once a subscription is activated, its fee is non-refundable, subject to mandatory rights under applicable law.",
     sections: [
       [
-        "1. Current Payment Status",
-        "Online payment functionality is not yet implemented on TexOS and is planned for a future update.\nBecause no automated online payments are currently processed through the platform for either TexOS subscriptions or restaurant customer orders, no online charges are collected by TexOS at this time.",
+        "1. Plans and Billing Period",
+        "TexOS plans may be offered on a monthly or yearly basis. The plan, billing period, price, and applicable features are shown before purchase. The subscription period starts when payment is successfully confirmed and the plan is activated.",
       ],
       [
-        "2. TexOS Subscription Cancellations",
-        "Restaurant Owners may request plan cancellation or account deactivation at any time through their account settings or by writing to texosservice@gmail.com.\nOnce online subscription billing is introduced in a future update, complete cancellation windows, auto-renewal disclosures, and refund timelines (typically 5–7 business days to the original payment method upon approval) will be published here prior to launch.",
+        "2. No Refund After Activation",
+        "After a TexOS subscription has been activated, the subscription fee is non-refundable for both monthly and yearly plans. This includes requests to cancel during an active period, unused days, partial use of a billing period, or a change of plan or business circumstances. No prorated refund is provided for the unused portion of an active subscription, except where required by applicable law.",
       ],
       [
-        "3. Restaurant Order Cancellations & Refunds",
-        "Orders placed via a restaurant's QR digital menu are fulfilled and settled directly by that restaurant.\nCustomers wishing to cancel or modify an order—or requesting a refund for an offline/in-person payment—must contact the restaurant staff directly. Each restaurant determines order cancellation and refund eligibility based on food preparation status and its own store policy.",
+        "3. Cancellation and Renewal",
+        "If a subscription has a scheduled renewal, submit a cancellation request before the next billing date to prevent that renewal. Cancellation does not refund the current active billing period; access continues until its stated expiry unless the account is suspended for a separate reason.",
       ],
       [
-        "4. Future Online Payments",
-        "When TexOS enables third-party payment gateway integrations in a future release, this policy will be updated with dedicated workflows for failed/debited transactions, duplicate charges, and gateway settlement timelines.",
+        "4. Failed or Duplicate Charges",
+        "If you were charged but the subscription was not activated, or you believe the same payment was charged more than once, contact texosservice@gmail.com with the transaction reference. We will investigate verified billing errors and arrange any reversal or refund required by applicable law.",
+      ],
+      [
+        "5. Restaurant Orders",
+        "This policy covers TexOS subscription fees only. Restaurant food orders and payments made directly to a restaurant are handled by that restaurant under its own order cancellation and refund policy.",
       ],
     ],
   },

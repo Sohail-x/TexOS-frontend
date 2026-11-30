@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import "./CustomerMenu.css";
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || "http://localhost:8080").replace(/\/$/, "");
@@ -21,6 +21,8 @@ export default function CustomerAuthPage({ mode: initialMode = "login" }) {
   const { qrToken } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const resetToken = searchParams.get("token") || "";
   const returnToRewards = Boolean(location.state?.returnToRewards);
   const [mode, setMode] = useState(initialMode);
   const [name, setName] = useState("");
@@ -51,12 +53,21 @@ export default function CustomerAuthPage({ mode: initialMode = "login" }) {
     if (mode === "signup" && password !== confirmPassword) {
       setError("Passwords do not match."); return;
     }
+    if (mode === "reset-password") {
+      if (!resetToken) {
+        setError("This password reset link is invalid or has expired. Request a new link.");
+        return;
+      }
+      if (password !== confirmPassword) {
+        setError("Passwords do not match."); return;
+      }
+    }
     setBusy(true);
     try {
       if (mode === "signup") {
         await api("/api/public/customers/register", {
           method: "POST",
-          body: JSON.stringify({ fullName: name.trim(), mobileNumber: mobile.trim(), email: email.trim() || null, password, qrToken }),
+          body: JSON.stringify({ fullName: name.trim(), mobileNumber: mobile.trim(), email: email.trim(), password, qrToken }),
         });
         setMessage("Your account has been created. Please sign in to continue.");
         setMode("login");
@@ -77,12 +88,22 @@ export default function CustomerAuthPage({ mode: initialMode = "login" }) {
         } catch {}
         setMessage("You are signed in. Your restaurant rewards are ready.");
         navigate(menuPath, { replace: true, state: { customerSignedIn: true, openRewards: returnToRewards } });
-      } else {
+      } else if (mode === "forgot-password") {
         await api("/api/public/customers/forgot-password", {
           method: "POST",
-          body: JSON.stringify({ mobileNumber: mobile.trim() }),
+          body: JSON.stringify({ email: email.trim(), qrToken }),
         });
-        setMessage("If an account exists for this mobile number, password reset instructions will be sent.");
+        setMessage("Password reset instructions have been sent to your email address.");
+      } else {
+        await api("/api/public/customers/reset-password", {
+          method: "POST",
+          body: JSON.stringify({ token: resetToken, newPassword: password }),
+        });
+        setPassword("");
+        setConfirmPassword("");
+        setMessage("Your password has been reset. Please sign in.");
+        setMode("login");
+        navigate(`${menuPath}/login`, { replace: true, state: returnToRewards ? { returnToRewards: true } : null });
       }
     } catch (err) {
       setError(err.message || "Something went wrong. Please try again.");
@@ -95,14 +116,15 @@ export default function CustomerAuthPage({ mode: initialMode = "login" }) {
         <button className="cm-close" onClick={() => navigate(menuPath)} aria-label="Back to menu">×</button>
         <div className="loyalty-icon">✦</div>
         <span className="cm-eyebrow">REWARDS</span>
-        <h2>{mode === "signup" ? "Create your account." : mode === "forgot-password" ? "Reset your password." : "Welcome back."}</h2>
+        <h2>{mode === "signup" ? "Create your account." : mode === "forgot-password" ? "Reset your password." : mode === "reset-password" ? "Choose a new password." : "Welcome back."}</h2>
         <p className="cm-auth-intro">
           {mode === "signup" ? "Join this restaurant's rewards program and keep track of your benefits." :
-           mode === "forgot-password" ? "Enter your registered mobile number to begin resetting your password." :
+           mode === "forgot-password" ? "Enter your registered email address to receive a password reset link." :
+           mode === "reset-password" ? "Choose a new password for your customer account." :
            "Sign in to view your points, offers and rewards at this restaurant."}
         </p>
 
-        {mode !== "forgot-password" && (
+        {(mode === "login" || mode === "signup") && (
           <div className="cm-auth-tabs">
             <button type="button" className={mode === "login" ? "active" : ""} onClick={() => switchMode("login")}>Login</button>
             <button type="button" className={mode === "signup" ? "active" : ""} onClick={() => switchMode("signup")}>Sign Up</button>
@@ -113,18 +135,21 @@ export default function CustomerAuthPage({ mode: initialMode = "login" }) {
           {mode === "signup" && (
             <>
               <label className="cm-field">Full name<input value={name} onChange={(e) => setName(e.target.value)} placeholder="Enter your full name" autoComplete="name" required /></label>
-              <label className="cm-field">Email <span>(optional)</span><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" autoComplete="email" /></label>
+              <label className="cm-field">Email Address<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" autoComplete="email" required /></label>
             </>
           )}
-          <label className="cm-field">Mobile number<input type="tel" inputMode="numeric" value={mobile} onChange={(e) => setMobile(e.target.value)} placeholder="Enter mobile number" autoComplete="tel" required /></label>
-          {mode !== "forgot-password" && (
-            <label className="cm-field">Password <div className="cm-password-wrap">
+          {(mode === "login" || mode === "signup") && <label className="cm-field">Mobile number<input type="tel" inputMode="numeric" value={mobile} onChange={(e) => setMobile(e.target.value)} placeholder="Enter mobile number" autoComplete="tel" required /></label>}
+          {mode === "forgot-password" && (
+            <label className="cm-field">Email Address<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" autoComplete="email" required /></label>
+          )}
+          {(mode === "login" || mode === "signup" || mode === "reset-password") && (
+            <label className="cm-field">{mode === "reset-password" ? "New Password" : "Password"} <div className="cm-password-wrap">
     <input
       type={showPassword ? "text" : "password"}
       value={password}
       onChange={(e) => setPassword(e.target.value)}
-      placeholder={mode === "signup" ? "Create a password" : "Enter your password"}
-      autoComplete={mode === "signup" ? "new-password" : "current-password"}
+      placeholder={mode === "signup" || mode === "reset-password" ? "Create a password" : "Enter your password"}
+      autoComplete={mode === "signup" || mode === "reset-password" ? "new-password" : "current-password"}
       minLength={8}
       required
     />
@@ -139,8 +164,8 @@ export default function CustomerAuthPage({ mode: initialMode = "login" }) {
   </div>
 </label>
           )}
-          {mode === "signup" && (
-            <label className="cm-field">Confirm password <div className="cm-password-wrap">
+          {(mode === "signup" || mode === "reset-password") && (
+            <label className="cm-field">{mode === "reset-password" ? "Confirm Password" : "Confirm password"} <div className="cm-password-wrap">
     <input
       type={showConfirmPassword ? "text" : "password"}
       value={confirmPassword}
@@ -166,7 +191,7 @@ export default function CustomerAuthPage({ mode: initialMode = "login" }) {
           )}
           {error && <div className="cm-error">{error}</div>}
           {message && <div className="cm-auth-message">{message}</div>}
-          {mode !== "forgot-password" && (
+          {(mode === "login" || mode === "signup") && (
             <div className="cm-auth-policy-consent">
               <input
                 type="checkbox"
@@ -185,12 +210,12 @@ export default function CustomerAuthPage({ mode: initialMode = "login" }) {
               </p>
             </div>
           )}
-          <button className="cm-primary full cm-auth-submit" type="submit" disabled={busy || (mode !== "forgot-password" && !acceptedPolicies)}>
-            {busy ? "Please wait…" : mode === "signup" ? "Create account" : mode === "forgot-password" ? "Continue" : "Sign in"}
+          <button className="cm-primary full cm-auth-submit" type="submit" disabled={busy || ((mode === "login" || mode === "signup") && !acceptedPolicies)}>
+            {busy ? "Please wait…" : mode === "signup" ? "Create account" : mode === "forgot-password" ? "Send reset link" : mode === "reset-password" ? "Reset password" : "Sign in"}
           </button>
         </form>
 
-        {mode === "forgot-password" ? (
+        {mode === "forgot-password" || mode === "reset-password" ? (
           <button className="cm-text-button" type="button" onClick={() => switchMode("login")}>Back to login</button>
         ) : mode === "login" ? (
           <p className="cm-auth-switch">Don't have an account? <button type="button" onClick={() => switchMode("signup")}>Sign up</button></p>

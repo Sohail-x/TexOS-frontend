@@ -4,6 +4,7 @@ import { Routes, Route, Link, useParams, useLocation } from "react-router-dom";
 import ProtectedRoute from "./pages/ProtectedRoute";
 import { API_BASE } from "./pages/restaurantApi";
 import { PublicSiteFooter, PublicSiteHeader } from "./components/PublicSiteChrome";
+import BrandLoadingScreen from "./components/BrandLoadingScreen";
 
 const Login = lazy(() => import("./pages/Login"));
 const Signup = lazy(() => import("./pages/Signup"));
@@ -354,6 +355,14 @@ useEffect(() => {
           <p>Bring your menu, orders, kitchen and operations together with TexOS.</p>
           <a href="#home" className="button cta-button">Explore TexOS <span>→</span></a>
         </section>
+        <section className="subscription-refund-notice" aria-labelledby="subscription-refund-heading">
+          <div>
+            <span className="section-kicker">SUBSCRIPTION POLICY</span>
+            <h2 id="subscription-refund-heading">Monthly and yearly subscriptions are non-refundable.</h2>
+            <p>Once a TexOS subscription is activated, its fee is non-refundable. Exceptions required by law or verified duplicate/failed charges are handled under the full policy.</p>
+          </div>
+          <Link className="button button-outline" to="/refund-policy">Read Refund Policy <span>↗</span></Link>
+        </section>
       </main>
 
       <PublicSiteFooter />
@@ -367,7 +376,7 @@ function CustomerMenuRoute() {
 }
 
 function RouteLoading() {
-  return <main className="auth-container" role="status" aria-live="polite">Loading TexOS…</main>;
+  return <BrandLoadingScreen />;
 }
 
 function App() {
@@ -402,6 +411,7 @@ function App() {
       <Route path="/menu/:qrToken/login" element={<CustomerAuthPage mode="login" />} />
       <Route path="/menu/:qrToken/signup" element={<CustomerAuthPage mode="signup" />} />
       <Route path="/menu/:qrToken/forgot-password" element={<CustomerAuthPage mode="forgot-password" />} />
+      <Route path="/menu/:qrToken/reset-password" element={<CustomerAuthPage mode="reset-password" />} />
     </Routes>
     </Suspense>
   );

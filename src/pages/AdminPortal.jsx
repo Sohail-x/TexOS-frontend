@@ -4,6 +4,14 @@ import { API_BASE } from "./restaurantApi";
 import "./AdminPortal.css";
 
 const TOKEN_KEY = "texos-admin-token";
+const EMPTY_PLAN_FORM = {
+  name: "",
+  description: "",
+  price: "",
+  durationDays: "",
+  trialPlan: false,
+  active: true,
+};
 const EMPTY_COMPLIANCE_FORM = {
   customerName: "",
   customerEmail: "",
@@ -45,6 +53,10 @@ export default function AdminPortal() {
   const [announcements, setAnnouncements] = useState([]);
   const [restaurants, setRestaurants] = useState([]);
   const [plans, setPlans] = useState([]);
+  const [planForm, setPlanForm] = useState(EMPTY_PLAN_FORM);
+  const [editingPlanId, setEditingPlanId] = useState(null);
+  const [savingPlan, setSavingPlan] = useState(false);
+  const [removingPlanId, setRemovingPlanId] = useState(null);
   const [selectedRestaurantId, setSelectedRestaurantId] = useState("");
   const [selectedPlanId, setSelectedPlanId] = useState("");
   const [subscriptionsLoading, setSubscriptionsLoading] = useState(false);
@@ -96,6 +108,7 @@ export default function AdminPortal() {
       || String(restaurant.ownerPhone || "").toLowerCase().includes(query)
       || String(restaurant.ownerEmail || "").toLowerCase().includes(query);
   });
+  const paidPlans = plans.filter((plan) => plan.active && !plan.trialPlan);
 
   const loadAnnouncements = useCallback(async () => {
     if (!token) return;
@@ -122,20 +135,16 @@ export default function AdminPortal() {
     try {
       const [restaurantRows, availablePlans] = await Promise.all([
         adminRequest("/api/admin/subscriptions/restaurants", token),
-        fetch(`${API_BASE}/api/subscriptions/plans`, { headers: { Accept: "application/json" } })
-          .then(async (response) => {
-            if (!response.ok) throw new Error(`Could not load plans (HTTP ${response.status}).`);
-            return response.json();
-          }),
+        adminRequest("/api/admin/subscriptions/plans", token),
       ]);
       setRestaurants(restaurantRows);
-      setPlans((availablePlans || []).filter((plan) => !plan.trialPlan));
+      setPlans(availablePlans || []);
+      const paidPlans = (availablePlans || []).filter((plan) => plan.active && !plan.trialPlan);
+      setSelectedPlanId((current) => paidPlans.some((plan) => String(plan.id) === current)
+        ? current
+        : paidPlans.length ? String(paidPlans[0].id) : "");
       if (restaurantRows.length) {
         setSelectedRestaurantId((current) => current || String(restaurantRows[0].restaurantId));
-      }
-      if (availablePlans?.length) {
-        const paidPlan = availablePlans.find((plan) => !plan.trialPlan);
-        if (paidPlan) setSelectedPlanId((current) => current || String(paidPlan.id));
       }
     } catch (requestError) {
       setSubscriptionsError(requestError.message || "Could not load restaurant subscriptions.");
@@ -285,6 +294,76 @@ export default function AdminPortal() {
     }
   }
 
+  function editPlan(plan) {
+    setEditingPlanId(plan.id);
+    setPlanForm({
+      name: plan.name,
+      description: plan.description || "",
+      price: String(plan.price),
+      durationDays: String(plan.durationDays),
+      trialPlan: Boolean(plan.trialPlan),
+      active: Boolean(plan.active),
+    });
+  }
+
+  function cancelPlanEdit() {
+    setEditingPlanId(null);
+    setPlanForm(EMPTY_PLAN_FORM);
+  }
+
+  async function savePlan(event) {
+    event.preventDefault();
+    setSavingPlan(true);
+    setSubscriptionsError("");
+    setNotice("");
+    try {
+      await adminRequest(
+        editingPlanId ? `/api/admin/subscriptions/plans/${editingPlanId}` : "/api/admin/subscriptions/plans",
+        token,
+        {
+          method: editingPlanId ? "PUT" : "POST",
+          body: JSON.stringify({
+            ...planForm,
+            price: Number(planForm.price),
+            durationDays: Number(planForm.durationDays),
+          }),
+        },
+      );
+      setNotice(editingPlanId ? "Subscription plan updated." : "Subscription plan created.");
+      cancelPlanEdit();
+      await loadSubscriptions();
+    } catch (requestError) {
+      setSubscriptionsError(requestError.message || "Could not save the subscription plan.");
+      if (requestError.message.includes("401") || requestError.message.includes("403")) {
+        sessionStorage.removeItem(TOKEN_KEY);
+        setToken("");
+      }
+    } finally {
+      setSavingPlan(false);
+    }
+  }
+
+  async function removePlan(plan) {
+    if (!window.confirm(`Remove "${plan.name}"? Plans already used by subscriptions will be deactivated instead.`)) return;
+    setRemovingPlanId(plan.id);
+    setSubscriptionsError("");
+    setNotice("");
+    try {
+      const result = await adminRequest(`/api/admin/subscriptions/plans/${plan.id}`, token, { method: "DELETE" });
+      setNotice(result?.deleted ? "Subscription plan removed." : "Subscription plan is in use and has been deactivated.");
+      if (editingPlanId === plan.id) cancelPlanEdit();
+      await loadSubscriptions();
+    } catch (requestError) {
+      setSubscriptionsError(requestError.message || "Could not remove the subscription plan.");
+      if (requestError.message.includes("401") || requestError.message.includes("403")) {
+        sessionStorage.removeItem(TOKEN_KEY);
+        setToken("");
+      }
+    } finally {
+      setRemovingPlanId(null);
+    }
+  }
+
   async function searchComplianceData(event) {
     event.preventDefault();
     if (!Object.values(complianceForm).some((value) => value.trim())) {
@@ -376,21 +455,53 @@ export default function AdminPortal() {
 
   return <main className="admin-page" data-theme={theme}>
     <header className="admin-header"><div><span className="admin-brand-mark">T</span><div><p className="admin-eyebrow">TEXOS PLATFORM</p><h1>Welcome Admin, Md Sohail (Founder of TexOS)</h1></div></div><div className="admin-header-actions">{themeToggle}<button type="button" className="admin-secondary-button" onClick={() => document.getElementById("admin-compliance-export")?.scrollIntoView({ behavior: "smooth" })}>Export Compliance Data</button><button type="button" className="admin-secondary-button" onClick={logout}>Sign out</button></div></header>
+    <nav className="admin-section-nav" aria-label="Admin sections">
+      <a href="#admin-subscriptions">Subscriptions</a>
+      <a href="#admin-plans">Subscription plans</a>
+      <a href="#admin-announcement-form">Publish announcement</a>
+      <a href="#admin-announcements">Announcements</a>
+      <a href="#admin-compliance-export">Compliance export</a>
+      <a href="#admin-owner-deletions">Owner deletions</a>
+      <a href="#admin-customer-deletions">Customer deletions</a>
+    </nav>
     {error && <div className="admin-alert error" role="alert">{error}</div>}
     {notice && <div className="admin-alert success" role="status">{notice}</div>}
-    <section className="admin-card">
+    <section className="admin-card" id="admin-subscriptions">
       <div className="admin-list-heading"><div><h2>Restaurant subscriptions</h2><p>Subscription status and expiry for all active restaurant workspaces.</p></div><div className="admin-list-tools"><input type="search" aria-label="Search owner phone or email" placeholder="Search phone or email" value={restaurantSearch} onChange={(event) => setRestaurantSearch(event.target.value)} /><button type="button" className="admin-secondary-button" disabled={subscriptionsLoading} onClick={loadSubscriptions}>Refresh</button></div></div>
       {subscriptionsError && <div className="admin-alert error" role="alert">{subscriptionsError}</div>}
       <form className="admin-form admin-grant-form" onSubmit={grantSubscription}>
         <label>Restaurant<select required value={selectedRestaurantId} onChange={(event) => setSelectedRestaurantId(event.target.value)}><option value="">Select a restaurant</option>{restaurants.map((restaurant) => <option key={restaurant.restaurantId} value={restaurant.restaurantId}>{restaurant.restaurantName} · {restaurant.ownerName}</option>)}</select></label>
-        <label>Paid plan<select required value={selectedPlanId} onChange={(event) => setSelectedPlanId(event.target.value)}><option value="">Select a plan</option>{plans.map((plan) => <option key={plan.id} value={plan.id}>{plan.name} · ₹{Number(plan.price).toLocaleString("en-IN")} / {plan.durationDays} days</option>)}</select></label>
-        <button type="submit" disabled={granting || subscriptionsLoading || !restaurants.length || !plans.length}>{granting ? "Granting…" : "Grant without payment"}</button>
+        <label>Paid plan<select required value={selectedPlanId} onChange={(event) => setSelectedPlanId(event.target.value)}><option value="">Select a plan</option>{paidPlans.map((plan) => <option key={plan.id} value={plan.id}>{plan.name} · ₹{Number(plan.price).toLocaleString("en-IN")} / {plan.durationDays} days</option>)}</select></label>
+        <button type="submit" disabled={granting || subscriptionsLoading || !restaurants.length || !paidPlans.length}>{granting ? "Granting…" : "Grant without payment"}</button>
       </form>
       {subscriptionsLoading ? <p className="admin-empty">Loading restaurant subscriptions…</p> : restaurants.length === 0 ? <p className="admin-empty">No active restaurant accounts found.</p> : filteredRestaurants.length === 0 ? <p className="admin-empty">No restaurants match that phone number or email.</p> : <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>RESTAURANT</th><th>OWNER</th><th>EMAIL</th><th>MOBILE</th><th>SUBSCRIPTION</th><th>EXPIRES</th><th>ACTION</th></tr></thead><tbody>
         {filteredRestaurants.map((restaurant) => <tr key={restaurant.restaurantId}><td><button type="button" className="admin-restaurant-link" onClick={() => navigate(`/texos-admin/client-data/${restaurant.restaurantId}`)}>{restaurant.restaurantName}</button></td><td>{restaurant.ownerName}</td><td>{restaurant.ownerEmail || "—"}</td><td>{restaurant.ownerPhone || "—"}</td><td><span className={restaurant.subscriptionActive ? "admin-subscription-active" : "admin-subscription-inactive"}>{restaurant.subscriptionActive ? `${restaurant.subscriptionStatus} · ${restaurant.planName}` : restaurant.subscriptionStatus}</span></td><td>{restaurant.subscriptionActive ? `${restaurant.daysUntilExpiry} day${restaurant.daysUntilExpiry === 1 ? "" : "s"}` : "—"}</td><td>{restaurant.subscriptionActive && <button type="button" className="admin-delete-button" onClick={() => cancelSubscription(restaurant)}>Cancel</button>}</td></tr>)}
       </tbody></table></div>}
     </section>
-    <section className="admin-card">
+    <section className="admin-card" id="admin-plans">
+      <div className="admin-list-heading">
+        <div><h2>Manage Subscription Plans</h2><p>Add plans, adjust pricing, or deactivate plans already used by subscriptions.</p></div>
+        <button type="button" className="admin-secondary-button" disabled={subscriptionsLoading} onClick={loadSubscriptions}>Refresh plans</button>
+      </div>
+      <form className="admin-form admin-plan-form" onSubmit={savePlan}>
+        <label>Name<input required maxLength="100" value={planForm.name} onChange={(event) => setPlanForm({ ...planForm, name: event.target.value })} /></label>
+        <label>Description<textarea maxLength="500" rows="2" value={planForm.description} onChange={(event) => setPlanForm({ ...planForm, description: event.target.value })} /></label>
+        <label>Price (₹)<input required type="number" min="0" step="0.01" value={planForm.price} onChange={(event) => setPlanForm({ ...planForm, price: event.target.value })} /></label>
+        <label>Duration in Days<input required type="number" min="1" step="1" value={planForm.durationDays} onChange={(event) => setPlanForm({ ...planForm, durationDays: event.target.value })} /></label>
+        <div className="admin-plan-checkboxes">
+          <label className="admin-plan-checkbox"><input type="checkbox" checked={planForm.trialPlan} onChange={(event) => setPlanForm({ ...planForm, trialPlan: event.target.checked })} /> Trial plan</label>
+          <label className="admin-plan-checkbox"><input type="checkbox" checked={planForm.active} onChange={(event) => setPlanForm({ ...planForm, active: event.target.checked })} /> Active</label>
+        </div>
+        <div className="admin-plan-form-actions">
+          <button type="submit" disabled={savingPlan}>{savingPlan ? "Saving…" : editingPlanId ? "Save changes" : "Add plan"}</button>
+          {editingPlanId && <button type="button" className="admin-secondary-button" onClick={cancelPlanEdit}>Cancel edit</button>}
+        </div>
+      </form>
+      {subscriptionsLoading ? <p className="admin-empty">Loading subscription plans…</p> : plans.length === 0 ? <p className="admin-empty">No subscription plans have been created.</p> : <div className="admin-table-wrap"><table className="admin-table admin-plan-table"><thead><tr><th>NAME</th><th>PRICE</th><th>DURATION</th><th>STATUS</th><th>ACTION</th></tr></thead><tbody>
+        {plans.map((plan) => <tr key={plan.id}><td>{plan.name}</td><td>₹{Number(plan.price).toLocaleString("en-IN")}</td><td>{plan.durationDays} days</td><td><span className={plan.active ? "admin-subscription-active" : "admin-subscription-inactive"}>{plan.active ? "Active" : "Inactive"}</span></td><td><div className="admin-plan-actions"><button type="button" className="admin-secondary-button" onClick={() => editPlan(plan)}>Edit</button><button type="button" className="admin-delete-button" disabled={removingPlanId === plan.id} onClick={() => removePlan(plan)}>{removingPlanId === plan.id ? "Removing…" : plan.active ? "Remove / Deactivate" : "Remove"}</button></div></td></tr>)}
+      </tbody></table></div>}
+    </section>
+    <section className="admin-card" id="admin-announcement-form">
       <h2>Publish announcement</h2>
       <p>Active announcements are shown to restaurant owners in their dashboard notifications.</p>
       <form className="admin-form" onSubmit={createAnnouncement}>
@@ -401,7 +512,7 @@ export default function AdminPortal() {
         <button type="submit" disabled={saving}>{saving ? "Publishing…" : "Publish announcement"}</button>
       </form>
     </section>
-    <section className="admin-card">
+    <section className="admin-card" id="admin-announcements">
       <div className="admin-list-heading"><div><h2>All announcements</h2><p>Scheduled, active and expired platform notices.</p></div><button type="button" className="admin-secondary-button" disabled={loading} onClick={loadAnnouncements}>Refresh</button></div>
       {loading ? <p className="admin-empty">Loading announcements…</p> : announcements.length === 0 ? <p className="admin-empty">No announcements have been created.</p> : <div className="admin-announcements">
         {announcements.map((announcement) => <article key={announcement.id}>
@@ -447,14 +558,14 @@ export default function AdminPortal() {
             </div></>}
       </div>}
     </section>
-    <section className="admin-card">
+    <section className="admin-card" id="admin-owner-deletions">
       <div className="admin-list-heading"><div><h2>Owner Deletion Requests</h2><p>PII erasure and registration-metadata retention countdowns.</p></div><button type="button" className="admin-secondary-button" disabled={deletionRequestsLoading} onClick={loadDeletionRequests}>{deletionRequestsLoading ? "Refreshing…" : "Refresh"}</button></div>
       {deletionRequestsError && <div className="admin-alert error" role="alert">{deletionRequestsError}</div>}
       {deletionRequestsLoading ? <p className="admin-empty">Loading owner deletion requests…</p> : deletionRequests.ownerDeletions.length === 0 ? <p className="admin-empty">No owner deletion requests found.</p> : <div className="admin-table-wrap"><table className="admin-table admin-compliance-table"><thead><tr><th>OWNER</th><th>EMAIL</th><th>PHONE</th><th>RESTAURANTS</th><th>DELETED</th><th>STATUS</th><th>PII ERASURE</th><th>METADATA PURGE</th></tr></thead><tbody>
         {deletionRequests.ownerDeletions.map((request) => <tr key={request.ownerId}><td>{request.name || "—"}</td><td>{request.email || "—"}</td><td>{request.phone || "—"}</td><td>{request.restaurantNames?.join(", ") || "—"}</td><td>{request.deletedAt ? new Date(request.deletedAt).toLocaleString() : "—"}</td><td>{request.anonymizedAt ? "PII Anonymized" : "Pending Erasure"}</td><td>{request.anonymizedAt ? "Complete" : `${request.daysRemainingPiiErasure} days`}</td><td>{request.daysRemainingMetadataPurge} days</td></tr>)}
       </tbody></table></div>}
     </section>
-    <section className="admin-card">
+    <section className="admin-card" id="admin-customer-deletions">
       <div className="admin-list-heading"><div><h2>Customer Deletion Requests</h2><p>Customer profile erasure status and countdown.</p></div><button type="button" className="admin-secondary-button" disabled={deletionRequestsLoading} onClick={loadDeletionRequests}>{deletionRequestsLoading ? "Refreshing…" : "Refresh"}</button></div>
       {deletionRequestsError && <div className="admin-alert error" role="alert">{deletionRequestsError}</div>}
       {deletionRequestsLoading ? <p className="admin-empty">Loading customer deletion requests…</p> : deletionRequests.customerDeletions.length === 0 ? <p className="admin-empty">No customer deletion requests found.</p> : <div className="admin-table-wrap"><table className="admin-table admin-compliance-table"><thead><tr><th>CUSTOMER</th><th>PHONE</th><th>EMAIL</th><th>RESTAURANT</th><th>DELETED</th><th>STATUS</th><th>PII ERASURE</th></tr></thead><tbody>
