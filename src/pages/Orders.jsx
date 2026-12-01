@@ -129,7 +129,6 @@ export default function Orders() {
 
   useLiveUpdates({
     enabled: Boolean(restaurantId),
-    token: localStorage.getItem("texos-token") || "",
     subscriptions: [{
       destination: `/topic/restaurants/${restaurantId}/live-orders`,
       onMessage: () => loadOrders({ quiet: true }),

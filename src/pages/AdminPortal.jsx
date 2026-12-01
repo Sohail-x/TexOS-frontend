@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { API_BASE } from "./restaurantApi";
+import { apiFetch } from "./restaurantApi";
 import "./AdminPortal.css";
 
-const TOKEN_KEY = "texos-admin-token";
 const EMPTY_PLAN_FORM = {
   name: "",
   description: "",
@@ -22,25 +21,29 @@ const EMPTY_COMPLIANCE_FORM = {
   restaurantName: "",
 };
 
-async function adminRequest(path, token, options = {}) {
-  const response = await fetch(`${API_BASE}${path}`, {
+async function adminRequest(path, _authenticated, options = {}) {
+  const response = await apiFetch(path, {
     ...options,
     headers: {
       Accept: "application/json",
       ...(options.body ? { "Content-Type": "application/json" } : {}),
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...options.headers,
     },
   });
   if (response.status === 204) return null;
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.message || `Request failed (HTTP ${response.status}).`);
+  if (!response.ok) {
+    const error = new Error(data.message || `Request failed (HTTP ${response.status}).`);
+    error.status = response.status;
+    throw error;
+  }
   return data;
 }
 
 export default function AdminPortal() {
   const navigate = useNavigate();
-  const [token, setToken] = useState(() => sessionStorage.getItem(TOKEN_KEY) || "");
+  const [authenticated, setAuthenticated] = useState(false);
+  const token = authenticated;
   const [theme, setTheme] = useState(() => {
     try {
       return localStorage.getItem("texos-theme") || "light";
@@ -63,6 +66,10 @@ export default function AdminPortal() {
   const [subscriptionsError, setSubscriptionsError] = useState("");
   const [restaurantSearch, setRestaurantSearch] = useState("");
   const [granting, setGranting] = useState(false);
+  const [emailOwnerTarget, setEmailOwnerTarget] = useState(null);
+  const [ownerEmailForm, setOwnerEmailForm] = useState({ subject: "", message: "" });
+  const [sendingOwnerEmail, setSendingOwnerEmail] = useState(false);
+  const [ownerEmailError, setOwnerEmailError] = useState("");
   const [form, setForm] = useState({ title: "", message: "", startsAt: "", endsAt: "" });
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -118,9 +125,8 @@ export default function AdminPortal() {
       setAnnouncements(await adminRequest("/api/admin/announcements", token));
     } catch (requestError) {
       setError(requestError.message || "Could not load announcements.");
-      if (requestError.message.includes("401") || requestError.message.includes("403")) {
-        sessionStorage.removeItem(TOKEN_KEY);
-        setToken("");
+      if ([401, 403].includes(requestError.status)) {
+        setAuthenticated(false);
         clearComplianceData();
       }
     } finally {
@@ -148,9 +154,8 @@ export default function AdminPortal() {
       }
     } catch (requestError) {
       setSubscriptionsError(requestError.message || "Could not load restaurant subscriptions.");
-      if (requestError.message.includes("401") || requestError.message.includes("403")) {
-        sessionStorage.removeItem(TOKEN_KEY);
-        setToken("");
+      if ([401, 403].includes(requestError.status)) {
+        setAuthenticated(false);
         clearComplianceData();
       }
     } finally {
@@ -170,9 +175,8 @@ export default function AdminPortal() {
       });
     } catch (requestError) {
       setDeletionRequestsError(requestError.message || "Could not load deletion requests.");
-      if (requestError.message.includes("401") || requestError.message.includes("403")) {
-        sessionStorage.removeItem(TOKEN_KEY);
-        setToken("");
+      if ([401, 403].includes(requestError.status)) {
+        setAuthenticated(false);
         clearComplianceData();
       }
     } finally {
@@ -181,6 +185,21 @@ export default function AdminPortal() {
   }, [clearComplianceData, token]);
 
   useEffect(() => {
+    let active = true;
+    adminRequest("/api/admin/auth/session", false)
+      .then(() => {
+        if (active) setAuthenticated(true);
+      })
+      .catch(() => {
+        if (active) setAuthenticated(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!authenticated) return undefined;
     let active = true;
     Promise.resolve().then(() => {
       if (active) {
@@ -193,22 +212,22 @@ export default function AdminPortal() {
     return () => {
       active = false;
     };
-  }, [loadAnnouncements, loadSubscriptions, loadDeletionRequests]);
+  }, [authenticated, loadAnnouncements, loadSubscriptions, loadDeletionRequests]);
 
   async function login(event) {
     event.preventDefault();
     setSaving(true);
     setError("");
     try {
-      const result = await adminRequest("/api/admin/auth/login", "", {
+      await adminRequest("/api/admin/auth/login", false, {
         method: "POST",
         body: JSON.stringify({ username, password }),
       });
-      sessionStorage.setItem(TOKEN_KEY, result.token);
-      setToken(result.token);
+      setAuthenticated(true);
       setPassword("");
       navigate("/texos-admin", { replace: true });
     } catch (requestError) {
+      setAuthenticated(false);
       setError(requestError.message || "Admin login failed.");
     } finally {
       setSaving(false);
@@ -294,6 +313,29 @@ export default function AdminPortal() {
     }
   }
 
+  async function sendOwnerEmail(event) {
+    event.preventDefault();
+    if (!emailOwnerTarget) return;
+    setSendingOwnerEmail(true);
+    setOwnerEmailError("");
+    try {
+      await adminRequest(`/api/admin/owners/${emailOwnerTarget.ownerId}/email`, token, {
+        method: "POST",
+        body: JSON.stringify(ownerEmailForm),
+      });
+      setNotice(`Email sent to ${emailOwnerTarget.ownerEmail}.`);
+      setEmailOwnerTarget(null);
+      setOwnerEmailForm({ subject: "", message: "" });
+    } catch (requestError) {
+      setOwnerEmailError(requestError.message || "Could not send the owner email.");
+      if ([401, 403].includes(requestError.status)) {
+        setAuthenticated(false);
+      }
+    } finally {
+      setSendingOwnerEmail(false);
+    }
+  }
+
   function editPlan(plan) {
     setEditingPlanId(plan.id);
     setPlanForm({
@@ -334,9 +376,8 @@ export default function AdminPortal() {
       await loadSubscriptions();
     } catch (requestError) {
       setSubscriptionsError(requestError.message || "Could not save the subscription plan.");
-      if (requestError.message.includes("401") || requestError.message.includes("403")) {
-        sessionStorage.removeItem(TOKEN_KEY);
-        setToken("");
+      if ([401, 403].includes(requestError.status)) {
+        setAuthenticated(false);
       }
     } finally {
       setSavingPlan(false);
@@ -355,9 +396,8 @@ export default function AdminPortal() {
       await loadSubscriptions();
     } catch (requestError) {
       setSubscriptionsError(requestError.message || "Could not remove the subscription plan.");
-      if (requestError.message.includes("401") || requestError.message.includes("403")) {
-        sessionStorage.removeItem(TOKEN_KEY);
-        setToken("");
+      if ([401, 403].includes(requestError.status)) {
+        setAuthenticated(false);
       }
     } finally {
       setRemovingPlanId(null);
@@ -381,9 +421,8 @@ export default function AdminPortal() {
       }));
     } catch (requestError) {
       setComplianceError(requestError.message || "Could not search compliance data.");
-      if (requestError.message.includes("401") || requestError.message.includes("403")) {
-        sessionStorage.removeItem(TOKEN_KEY);
-        setToken("");
+      if ([401, 403].includes(requestError.status)) {
+        setAuthenticated(false);
         clearComplianceData();
       }
     } finally {
@@ -395,18 +434,19 @@ export default function AdminPortal() {
     setComplianceExporting(format);
     setComplianceError("");
     try {
-      const response = await fetch(`${API_BASE}/api/admin/compliance/export/${format}`, {
+      const response = await apiFetch(`/api/admin/compliance/export/${format}`, {
         method: "POST",
         headers: {
           Accept: format === "pdf" ? "application/pdf" : "text/csv",
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify(complianceForm),
       });
       if (!response.ok) {
         const data = await response.json().catch(() => ({}));
-        throw new Error(data.message || `Export failed (HTTP ${response.status}).`);
+        const error = new Error(data.message || `Export failed (HTTP ${response.status}).`);
+        error.status = response.status;
+        throw error;
       }
       const blob = await response.blob();
       const url = URL.createObjectURL(blob);
@@ -419,9 +459,8 @@ export default function AdminPortal() {
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (requestError) {
       setComplianceError(requestError.message || `Could not export ${format.toUpperCase()}.`);
-      if (requestError.message.includes("401") || requestError.message.includes("403")) {
-        sessionStorage.removeItem(TOKEN_KEY);
-        setToken("");
+      if ([401, 403].includes(requestError.status)) {
+        setAuthenticated(false);
         clearComplianceData();
       }
     } finally {
@@ -429,15 +468,19 @@ export default function AdminPortal() {
     }
   }
 
-  function logout() {
-    sessionStorage.removeItem(TOKEN_KEY);
-    setToken("");
-    setAnnouncements([]);
-    clearComplianceData();
-    navigate("/texos-admin/login", { replace: true });
+  async function logout() {
+    try {
+      await adminRequest("/api/admin/auth/logout", authenticated, { method: "POST" });
+      setAuthenticated(false);
+      setAnnouncements([]);
+      clearComplianceData();
+      navigate("/texos-admin/login", { replace: true });
+    } catch (requestError) {
+      setError(requestError.message || "Could not sign out securely.");
+    }
   }
 
-  if (!token) {
+  if (!authenticated) {
     return <main className="admin-login-page" data-theme={theme}>
       {themeToggle}
       <form className="admin-login-card" onSubmit={login}>
@@ -475,7 +518,7 @@ export default function AdminPortal() {
         <button type="submit" disabled={granting || subscriptionsLoading || !restaurants.length || !paidPlans.length}>{granting ? "Granting…" : "Grant without payment"}</button>
       </form>
       {subscriptionsLoading ? <p className="admin-empty">Loading restaurant subscriptions…</p> : restaurants.length === 0 ? <p className="admin-empty">No active restaurant accounts found.</p> : filteredRestaurants.length === 0 ? <p className="admin-empty">No restaurants match that phone number or email.</p> : <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>RESTAURANT</th><th>OWNER</th><th>EMAIL</th><th>MOBILE</th><th>SUBSCRIPTION</th><th>EXPIRES</th><th>ACTION</th></tr></thead><tbody>
-        {filteredRestaurants.map((restaurant) => <tr key={restaurant.restaurantId}><td><button type="button" className="admin-restaurant-link" onClick={() => navigate(`/texos-admin/client-data/${restaurant.restaurantId}`)}>{restaurant.restaurantName}</button></td><td>{restaurant.ownerName}</td><td>{restaurant.ownerEmail || "—"}</td><td>{restaurant.ownerPhone || "—"}</td><td><span className={restaurant.subscriptionActive ? "admin-subscription-active" : "admin-subscription-inactive"}>{restaurant.subscriptionActive ? `${restaurant.subscriptionStatus} · ${restaurant.planName}` : restaurant.subscriptionStatus}</span></td><td>{restaurant.subscriptionActive ? `${restaurant.daysUntilExpiry} day${restaurant.daysUntilExpiry === 1 ? "" : "s"}` : "—"}</td><td>{restaurant.subscriptionActive && <button type="button" className="admin-delete-button" onClick={() => cancelSubscription(restaurant)}>Cancel</button>}</td></tr>)}
+        {filteredRestaurants.map((restaurant) => <tr key={restaurant.restaurantId}><td><button type="button" className="admin-restaurant-link" onClick={() => navigate(`/texos-admin/client-data/${restaurant.restaurantId}`)}>{restaurant.restaurantName}</button></td><td>{restaurant.ownerName}</td><td>{restaurant.ownerEmail || "—"}</td><td>{restaurant.ownerPhone || "—"}</td><td><span className={restaurant.subscriptionActive ? "admin-subscription-active" : "admin-subscription-inactive"}>{restaurant.subscriptionActive ? `${restaurant.subscriptionStatus} · ${restaurant.planName}` : restaurant.subscriptionStatus}</span></td><td>{restaurant.subscriptionActive ? `${restaurant.daysUntilExpiry} day${restaurant.daysUntilExpiry === 1 ? "" : "s"}` : "—"}</td><td><div className="admin-plan-actions">{restaurant.ownerEmail && <button type="button" className="admin-secondary-button" onClick={() => { setEmailOwnerTarget(restaurant); setOwnerEmailError(""); }}>Email owner</button>}{restaurant.subscriptionActive && <button type="button" className="admin-delete-button" onClick={() => cancelSubscription(restaurant)}>Cancel</button>}</div></td></tr>)}
       </tbody></table></div>}
     </section>
     <section className="admin-card" id="admin-plans">
@@ -572,5 +615,21 @@ export default function AdminPortal() {
         {deletionRequests.customerDeletions.map((request) => <tr key={request.customerId}><td>{request.name || "—"}</td><td>{request.phone || "—"}</td><td>{request.email || "—"}</td><td>{request.restaurantName || "—"}</td><td>{request.deletedAt ? new Date(request.deletedAt).toLocaleString() : "—"}</td><td>{request.anonymizedAt ? "PII Anonymized" : "Pending Erasure"}</td><td>{request.anonymizedAt ? "Complete" : `${request.daysRemainingPiiErasure} days`}</td></tr>)}
       </tbody></table></div>}
     </section>
+    {emailOwnerTarget && <div className="admin-modal-backdrop" onMouseDown={(event) => {
+      if (event.target === event.currentTarget && !sendingOwnerEmail) setEmailOwnerTarget(null);
+    }}>
+      <section className="admin-modal admin-card" role="dialog" aria-modal="true" aria-labelledby="admin-email-owner-title">
+        <div className="admin-list-heading">
+          <div><h2 id="admin-email-owner-title">Email Owner</h2><p>Send to {emailOwnerTarget.ownerName} at {emailOwnerTarget.ownerEmail}.</p></div>
+          <button type="button" className="admin-secondary-button" disabled={sendingOwnerEmail} onClick={() => setEmailOwnerTarget(null)}>Close</button>
+        </div>
+        {ownerEmailError && <div className="admin-alert error" role="alert">{ownerEmailError}</div>}
+        <form className="admin-form admin-owner-email-form" onSubmit={sendOwnerEmail}>
+          <label>Subject<input required maxLength="200" value={ownerEmailForm.subject} onChange={(event) => setOwnerEmailForm({ ...ownerEmailForm, subject: event.target.value })} /></label>
+          <label>Message<textarea required maxLength="10000" rows="6" value={ownerEmailForm.message} onChange={(event) => setOwnerEmailForm({ ...ownerEmailForm, message: event.target.value })} /></label>
+          <button type="submit" disabled={sendingOwnerEmail}>{sendingOwnerEmail ? "Sending…" : "Send email"}</button>
+        </form>
+      </section>
+    </div>}
   </main>;
 }

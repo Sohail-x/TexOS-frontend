@@ -56,7 +56,7 @@ const legalPages = {
       ],
       [
         "4. Technical, Session, and Device Information",
-        "TexOS processes essential technical data such as request timestamps, IP/rate-limiting metadata, error logs, browser type, and session identifiers to keep the platform secure and operational.\nCustomer authentication and order tracking use server-managed HTTP sessions (configured with a 60-day inactivity timeout and HttpOnly cookies), while owner, staff, and admin portals use token-based browser storage (localStorage / sessionStorage). See our Cookie Policy for full details.",
+        "TexOS processes essential technical data such as request timestamps, IP/rate-limiting metadata, error logs, browser type, and session identifiers to keep the platform secure and operational.\nCustomer authentication and order tracking use server-managed HTTP sessions (configured with a 60-day inactivity timeout and HttpOnly cookies). Owner and admin authentication use signed JWTs in HttpOnly cookies with CSRF protection. Kitchen and order-approval staff portals continue to use their existing short-lived access tokens. See our Cookie Policy for full details.",
       ],
       [
         "5. Payment Information Status",
@@ -84,7 +84,7 @@ const legalPages = {
       ],
       [
         "11. Policy Updates & Grievance Contact",
-        "We may update this Privacy Policy to reflect product updates (such as future payment gateway integrations) or legal changes. Material changes will be notified with an updated effective date.\nFor privacy requests or complaints, please reach out via our Grievance Redressal page or email texosservice@gmail.com.",
+        "We may update this Privacy Policy to reflect product updates (such as future payment gateway integrations) or legal changes. Material changes will be notified with an updated effective date.\nFor privacy requests or complaints, please reach out via our Grievance Redressal page or email support@texos.co.in.",
       ],
     ],
   },
@@ -154,7 +154,7 @@ const legalPages = {
       ],
       [
         "4. Failed or Duplicate Charges",
-        "If you were charged but the subscription was not activated, or you believe the same payment was charged more than once, contact texosservice@gmail.com with the transaction reference. We will investigate verified billing errors and arrange any reversal or refund required by applicable law.",
+        "If you were charged but the subscription was not activated, or you believe the same payment was charged more than once, contact support@texos.co.in with the transaction reference. We will investigate verified billing errors and arrange any reversal or refund required by applicable law.",
       ],
       [
         "5. Restaurant Orders",
@@ -177,7 +177,7 @@ const legalPages = {
       ],
       [
         "3. Essential Browser Storage (localStorage & sessionStorage)",
-        "• Owner Portal (localStorage): Stores authentication JWT (`texos-token`), active restaurant selection, and profile metadata so owners stay logged in across page reloads.\n• Customer Menu (localStorage): Stores saved favorite items (`texos_fav_*`) and cached customer profile info (`texos_customer_*`) per restaurant QR.\n• Staff & Admin Portals (sessionStorage): Stores temporary session tokens for Kitchen Staff, Order Approval Staff, and TexOS Admin portals, which clear when the browser tab/session closes.\n• Theme Preference (localStorage): Stores light/dark mode selection (`texos-theme`).",
+        "• Owner and Admin Portals: Authentication tokens are stored in Secure, HttpOnly cookies and are not accessible to JavaScript. Mutating requests use CSRF protection.\n• Customer Menu (localStorage): Stores saved favorite items (`texos_fav_*`) and cached customer profile info (`texos_customer_*`) per restaurant QR.\n• Kitchen and Order-Approval Staff Portals (sessionStorage): Store temporary staff access tokens that clear when the browser tab/session closes.\n• Theme Preference (localStorage): Stores light/dark mode selection (`texos-theme`).",
       ],
       [
         "4. Analytics, Marketing & Third-Party Cookies",
@@ -223,7 +223,7 @@ const legalPages = {
     sections: [
       [
         "1. Grievance Officer Details",
-        "Name: Md Sohail\nDesignation: Grievance Officer, TexOS\nEmail: texosservice@gmail.com\nPhone: [Official Support/Grievance Phone Number — +91 9749384032 (WhatsApp Only)",
+        "Name: Md Sohail\nDesignation: Grievance Officer, TexOS\nEmail: support@texos.co.in\nPhone: [Official Support/Grievance Phone Number — +91 9749384032 (WhatsApp Only)",
       ],
       [
         "2. Statutory Resolution Timelines",
@@ -231,7 +231,7 @@ const legalPages = {
       ],
       [
         "3. How to Submit a Grievance",
-        "Send an email to texosservice@gmail.com with the subject line “Grievance – [Your Issue]” or submit via our Contact Us page. Please include:\n• Your full name and contact details (email/phone).\n• The restaurant name or account ID involved (if applicable).\n• A clear description of the grievance, relevant dates, and any supporting screenshots or references.\nPlease do not include passwords, OTPs, or financial credentials.",
+        "Send an email to support@texos.co.in with the subject line “Grievance – [Your Issue]” or submit via our Contact Us page. Please include:\n• Your full name and contact details (email/phone).\n• The restaurant name or account ID involved (if applicable).\n• A clear description of the grievance, relevant dates, and any supporting screenshots or references.\nPlease do not include passwords, OTPs, or financial credentials.",
       ],
       [
         "4. Scope of Grievances",

@@ -102,4 +102,9 @@
 .admin-page[data-theme="dark"] .admin-compliance-result{background:#102a37;border-color:#315767}
 .admin-page[data-theme="dark"] .admin-compliance-result p{color:#b5c8d0}
 @media(max-width:700px){.admin-header{align-items:flex-start;flex-direction:column}.admin-header-actions{flex-wrap:wrap}.admin-compliance-form label:nth-child(2){grid-column:auto}.admin-compliance-sections{grid-template-columns:1fr}}
+.admin-modal-backdrop{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:18px;background:rgba(9,24,34,.58)}
+.admin-card.admin-modal{width:min(560px,100%);max-width:560px;max-height:calc(100vh - 36px);box-sizing:border-box;overflow-y:auto;margin:0}
+.admin-owner-email-form label:nth-child(2){grid-column:1/-1}
+.admin-owner-email-form>button{grid-column:1/-1}
+.admin-page[data-theme="dark"] .admin-modal-backdrop{background:rgba(3,10,16,.72)}
 @media(max-width:700px){.admin-login-page>.admin-theme-toggle{top:16px;right:16px}.admin-header-actions{gap:7px}}

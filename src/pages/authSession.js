@@ -1,11 +1,11 @@
-import { API_BASE } from "./restaurantApi";
+import { apiFetch } from "./restaurantApi";
 
 const LOGIN_SUBSCRIPTION_HANDOFF_MAX_AGE_MS = 15_000;
 let loginSubscriptionHandoff = null;
 
 export function saveAuthSession(data) {
   loginSubscriptionHandoff = null;
-  localStorage.setItem("texos-token", data.token);
+  localStorage.removeItem("texos-token");
   localStorage.setItem("texos-owner", JSON.stringify({
     ownerId: data.ownerId,
     fullName: data.fullName,
@@ -21,20 +21,18 @@ export function saveAuthSession(data) {
   }
 }
 
-export function rememberLoginSubscriptionStatus(token, restaurantId, status) {
+export function rememberLoginSubscriptionStatus(restaurantId, status) {
   loginSubscriptionHandoff = {
-    token,
     restaurantId: String(restaurantId),
     status: { entitled: status.entitled, status: status.status },
     checkedAt: Date.now(),
   };
 }
 
-export function consumeLoginSubscriptionStatus(token, restaurantId) {
+export function consumeLoginSubscriptionStatus(restaurantId) {
   const handoff = loginSubscriptionHandoff;
   loginSubscriptionHandoff = null;
   if (!handoff
-      || handoff.token !== token
       || handoff.restaurantId !== String(restaurantId)
       || Date.now() - handoff.checkedAt > LOGIN_SUBSCRIPTION_HANDOFF_MAX_AGE_MS) {
     return null;
@@ -50,15 +48,15 @@ export async function routeAfterAuth(data, navigate, planId = "") {
     return;
   }
   try {
-    const response = await fetch(
-      `${API_BASE}/api/subscriptions/status?restaurantId=${encodeURIComponent(restaurantId)}`,
-      { headers: { Authorization: `Bearer ${data.token}`, Accept: "application/json" } },
+    const response = await apiFetch(
+      `/api/subscriptions/status?restaurantId=${encodeURIComponent(restaurantId)}`,
+      { headers: { Accept: "application/json" } },
     );
     if (!response.ok) throw new Error("Subscription status could not be verified.");
     const subscription = await response.json();
     if (subscription.entitled) {
       localStorage.removeItem("texos-pending-plan-id");
-      rememberLoginSubscriptionStatus(data.token, restaurantId, subscription);
+      rememberLoginSubscriptionStatus(restaurantId, subscription);
       navigate("/dashboard", { replace: true });
       return;
     }
@@ -84,6 +82,14 @@ export function clearAuthSession() {
   ]) {
     localStorage.removeItem(key);
   }
+}
+
+export async function logoutAuthSession() {
+  const response = await apiFetch("/api/auth/logout", { method: "POST" });
+  if (!response.ok) {
+    throw new Error(`Could not sign out securely (HTTP ${response.status}).`);
+  }
+  clearAuthSession();
 }
 
 export function clearAllTexosData() {

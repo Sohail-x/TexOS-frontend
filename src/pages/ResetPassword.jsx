@@ -30,6 +30,7 @@ export default function ResetPassword() {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify({ token, newPassword: password }),
+        credentials: "include",
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.message || "Password reset failed.");

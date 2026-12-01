@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { API_BASE } from "./restaurantApi";
+import { apiFetch } from "./restaurantApi";
 import { getRememberedPlanId } from "./authSession";
 import "./SubscriptionPage.css";
 
@@ -11,17 +11,20 @@ const featureList = {
 };
 
 async function request(path, options = {}) {
-  const response = await fetch(`${API_BASE}${path}`, {
+  const response = await apiFetch(path, {
     ...options,
     headers: {
       Accept: "application/json",
       ...(options.body ? { "Content-Type": "application/json" } : {}),
-      Authorization: `Bearer ${localStorage.getItem("texos-token")}`,
       ...options.headers,
     },
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.message || `Request failed (HTTP ${response.status})`);
+  if (!response.ok) {
+    const error = new Error(data.message || `Request failed (HTTP ${response.status})`);
+    error.status = response.status;
+    throw error;
+  }
   return data;
 }
 
@@ -33,6 +36,7 @@ export default function SubscriptionPage({ embedded = false }) {
   const [restaurantId, setRestaurantId] = useState(params.get("restaurantId") || localStorage.getItem("texos-active-restaurant") || "");
   const [status, setStatus] = useState(null);
   const [history, setHistory] = useState({ subscriptions: [], payments: [] });
+  const [authenticated, setAuthenticated] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -42,17 +46,11 @@ export default function SubscriptionPage({ embedded = false }) {
   const load = useCallback(async () => {
     await Promise.resolve();
     try {
-      const token = localStorage.getItem("texos-token");
-      if (!token) {
-        const plan = selectedPlanId ? `?planId=${encodeURIComponent(selectedPlanId)}` : "";
-        navigate(`/login${plan}`, { replace: true });
-        return;
-      }
       // Plans are public and must remain visible even if a separate account,
       // status, or history request fails. Previously, Promise.all prevented
       // setPlans from running when any of those authenticated requests failed,
       // leaving this page with only its heading.
-      const availablePlans = await fetch(`${API_BASE}/api/subscriptions/plans`, {
+      const availablePlans = await apiFetch("/api/subscriptions/plans", {
         headers: { Accept: "application/json" },
       }).then(async (response) => {
         if (!response.ok) throw new Error("Could not load subscription plans.");
@@ -61,6 +59,7 @@ export default function SubscriptionPage({ embedded = false }) {
       setPlans(Array.isArray(availablePlans) ? availablePlans : []);
 
       const account = await request("/api/auth/me");
+      setAuthenticated(true);
       const restaurants = account.restaurants || [];
       const validRestaurant = restaurants.find((r) => String(r.restaurantId) === String(restaurantId))
         || restaurants[0];
@@ -78,6 +77,11 @@ export default function SubscriptionPage({ embedded = false }) {
       setStatus(current);
       setHistory(payments);
     } catch (loadError) {
+      if (loadError.status === 401) {
+        const plan = selectedPlanId ? `?planId=${encodeURIComponent(selectedPlanId)}` : "";
+        navigate(`/login${plan}`, { replace: true });
+        return;
+      }
       setError(loadError.message || "Could not load your subscription.");
     } finally {
       setLoading(false);
@@ -185,7 +189,7 @@ export default function SubscriptionPage({ embedded = false }) {
     <div className={embedded ? "app subscription-embedded" : "app subscription-page"} data-theme={localStorage.getItem("texos-theme") || "light"}>
       {!embedded && <header className="navbar">
         <Link className="brand" to="/"><span className="brand-icon">T</span><span>Tex<span className="brand-highlight">OS</span></span></Link>
-        <div className="nav-actions">{localStorage.getItem("texos-token")
+        <div className="nav-actions">{authenticated
           ? <Link className="theme-toggle" to="/dashboard">Dashboard</Link>
           : <Link className="theme-toggle" to="/login">Log in</Link>}</div>
       </header>}

@@ -1,7 +1,7 @@
 import { lazy, useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { API_BASE, apiFetch, setActiveRestaurantId, shortOrderId, useActiveRestaurantId } from "./restaurantApi";
-import { clearAuthSession } from "./authSession";
+import { logoutAuthSession } from "./authSession";
 import { useLiveUpdates } from "./useLiveUpdates";
 import "./Dashboard.css";
 import "./DashboardUpdates.css";
@@ -187,6 +187,15 @@ export default function Dashboard({ authenticatedAccount = null }) {
   const ownerName = owner?.fullName?.trim() || "Restaurant Owner";
   const currentPaymentNotification =
     paymentNotification?.restaurantId === String(restaurantId) ? paymentNotification : null;
+
+  async function logout() {
+    try {
+      await logoutAuthSession();
+      window.location.href = "/login";
+    } catch (logoutError) {
+      setOverviewError(logoutError.message || "Could not sign out securely.");
+    }
+  }
 
   const goTo = (path) => {
     navigate(path);
@@ -542,8 +551,7 @@ export default function Dashboard({ authenticatedAccount = null }) {
   ];
 
   useLiveUpdates({
-    enabled: Boolean(localStorage.getItem("texos-token")),
-    token: localStorage.getItem("texos-token") || "",
+    enabled: true,
     subscriptions: dashboardTopics,
     onConnected: () => {
       if (!liveConnectedRef.current) {
@@ -668,10 +676,7 @@ export default function Dashboard({ authenticatedAccount = null }) {
         </nav>
         <div className="db-sidebar-bottom">
           <button type="button" className="db-help-card" onClick={() => goTo("/dashboard/support")}><span className="db-help-dot" /><div><strong>Need a hand?</strong><span>Visit our help centre</span></div><Icon name="arrow" size={15} /></button>
-          <button type="button" className="db-logout" onClick={() => {
-            clearAuthSession();
-            window.location.href = "/login";
-          }}><Icon name="logout" /><span>Log out</span></button>
+          <button type="button" className="db-logout" onClick={logout}><Icon name="logout" /><span>Log out</span></button>
           <div className="db-version">TexOS workspace · v1.0</div>
         </div>
       </aside>

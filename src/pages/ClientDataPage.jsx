@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { API_BASE } from "./restaurantApi";
+import { apiFetch } from "./restaurantApi";
 import "./ClientDataPage.css";
 
-const TOKEN_KEY = "texos-admin-token";
 const isoDate = (date) => {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, "0");
@@ -48,19 +47,19 @@ export default function ClientDataPage() {
       setError("Please select a valid custom date range.");
       return;
     }
-    const token = sessionStorage.getItem(TOKEN_KEY);
-    if (!token) {
-      navigate("/texos-admin/login", { replace: true });
-      return;
-    }
     setLoading(true);
     setError("");
     try {
-      const response = await fetch(`${API_BASE}/api/admin/client-data/restaurants/${restaurantId}?from=${dates.from}&to=${dates.to}`, {
-        headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+      const response = await apiFetch(`/api/admin/client-data/restaurants/${restaurantId}?from=${dates.from}&to=${dates.to}`, {
+        headers: { Accept: "application/json" },
       });
       const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.message || result.error || `Request failed (HTTP ${response.status})`);
+      if (!response.ok) {
+        if (response.status === 401 || response.status === 403) {
+          navigate("/texos-admin/login", { replace: true });
+        }
+        throw new Error(result.message || result.error || `Request failed (HTTP ${response.status})`);
+      }
       setData(result);
     } catch (err) {
       setError(err.message || "Unable to load client data.");

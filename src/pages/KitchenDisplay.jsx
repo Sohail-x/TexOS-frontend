@@ -128,7 +128,7 @@ export default function KitchenDisplay({
 
   useLiveUpdates({
     enabled: Boolean(restaurantId),
-    token: staffMode ? staffToken : localStorage.getItem("texos-token") || "",
+    token: staffMode ? staffToken : "",
     subscriptions: [{
       destination: `/topic/restaurants/${restaurantId}/live-orders`,
       onMessage: () => loadOrders(true),

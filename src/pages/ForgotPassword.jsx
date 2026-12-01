@@ -20,6 +20,7 @@ export default function ForgotPassword() {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify({ email: email.trim() }),
+        credentials: "include",
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.message || "Could not send a password reset email.");

@@ -9,6 +9,7 @@ async function post(path, body) {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
     body: JSON.stringify(body),
+    credentials: "include",
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.message || data.error || `Request failed (HTTP ${response.status})`);
@@ -51,7 +52,7 @@ export default function Signup() {
         password,
       });
       const login = await post("/api/auth/login", { email: email || phone, password });
-      if (!login.token || !login.ownerId) throw new Error("Account was created, but automatic sign-in failed. Please log in.");
+      if (!login.ownerId) throw new Error("Account was created, but automatic sign-in failed. Please log in.");
       await finishSignIn(login);
     } catch (requestError) {
       setError(requestError.message || "Registration failed. Please try again.");

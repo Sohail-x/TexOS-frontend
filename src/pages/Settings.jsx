@@ -289,7 +289,6 @@ useEffect(() => {
         method: "PUT",
         body: JSON.stringify(nextProfile),
       });
-      if (updated.token) localStorage.setItem("texos-token", updated.token);
       setProfile({ fullName: updated.fullName, phone: updated.phone || "", avatarIcon: updated.avatarIcon || "", avatarImage: updated.avatarImage || "" });
       onOwnerUpdated?.(updated);
       setNotice(avatarImage ? "Profile image updated." : "Profile image removed.");
@@ -332,7 +331,6 @@ useEffect(() => {
         method: "PUT",
         body: JSON.stringify(profile),
       });
-      if (updated.token) localStorage.setItem("texos-token", updated.token);
       setProfile({ fullName: updated.fullName, phone: updated.phone || "", avatarIcon: updated.avatarIcon || "", avatarImage: updated.avatarImage || "" });
       onOwnerUpdated?.(updated);
 

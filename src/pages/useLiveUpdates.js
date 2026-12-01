@@ -23,7 +23,7 @@ export function useLiveUpdates({
   }, [fallbacks, onConnected, subscriptions]);
 
   useEffect(() => {
-    if (!enabled || !token || !topicKey) return undefined;
+    if (!enabled || !topicKey) return undefined;
 
     let active = true;
     let connected = false;
@@ -63,7 +63,7 @@ export function useLiveUpdates({
 
     const client = new Client({
       brokerURL: `${API_BASE.replace(/^http/, "ws")}/ws`,
-      connectHeaders: { Authorization: `Bearer ${token}` },
+      connectHeaders: token ? { Authorization: `Bearer ${token}` } : {},
       reconnectDelay: 5000,
       connectionTimeout: 10000,
       heartbeatIncoming: 10000,

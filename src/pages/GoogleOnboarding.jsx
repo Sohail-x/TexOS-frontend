@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { API_BASE } from "./restaurantApi";
+import { apiFetch } from "./restaurantApi";
 import { getRememberedPlanId } from "./authSession";
 import "./SubscriptionPage.css";
 
@@ -16,13 +16,13 @@ export default function GoogleOnboarding() {
     setError("");
     const values = new FormData(event.currentTarget);
     try {
-      const response = await fetch(`${API_BASE}/api/auth/onboarding`, {
+      const response = await apiFetch("/api/auth/onboarding", {
         method: "POST",
         headers: {
-          Authorization: `Bearer ${localStorage.getItem("texos-token")}`,
           "Content-Type": "application/json",
           Accept: "application/json",
         },
+
         body: JSON.stringify({
           restaurantName: values.get("restaurantName").trim(),
           phone: values.get("phone").trim(),

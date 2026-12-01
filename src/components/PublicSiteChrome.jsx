@@ -96,7 +96,7 @@ export function PublicSiteFooter() {
           </Link>
           <p>One Platform. Every Restaurant Operation.</p>
             <p className="made-by">Made with <span>❤</span> by Md Faiyaz.</p>
-            <p className="made-by">My/Our Email <span>:</span> texosservice@gmail.com</p>
+            <p className="made-by">Support Email <span>:</span> support@texos.co.in</p>
         </div>
         <div className="footer-groups">
           {footerGroups.map((group) => (

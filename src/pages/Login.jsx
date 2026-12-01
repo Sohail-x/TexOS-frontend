@@ -35,10 +35,11 @@ export default function Login() {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify({ email: identity.trim(), password }),
+        credentials: "include",
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.message || "Login failed");
-      if (!data.token || !data.ownerId) throw new Error("Invalid login response from server");
+      if (!data.ownerId) throw new Error("Invalid login response from server");
       await finishSignIn(data);
     } catch (requestError) {
       setError(requestError.message === "Failed to fetch"

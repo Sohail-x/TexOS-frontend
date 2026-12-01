@@ -23,6 +23,7 @@ export default function GoogleSignInButton({ onSuccess, onError }) {
               method: "POST",
               headers: { "Content-Type": "application/json", Accept: "application/json" },
               body: JSON.stringify({ credential }),
+              credentials: "include",
             });
             const data = await response.json().catch(() => ({}));
             if (!response.ok) throw new Error(data.message || "Google sign-in failed.");

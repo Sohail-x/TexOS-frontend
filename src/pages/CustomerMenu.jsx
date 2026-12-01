@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import "./CustomerMenu.css";
 import { Client } from "@stomp/stompjs";
 import { shortOrderId } from "./restaurantApi";
+import { safeExternalUrl, safeImageUrl } from "./safeUrl";
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || "http://localhost:8080").replace(/\/$/, "");
 const localDateParam = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
@@ -107,9 +108,10 @@ function WaiterRecallButton({ waiterRequest, waiterBusy, onRecall, onCooldownErr
 
 function FoodImage({ src, name }) {
   const [failed, setFailed] = useState(false);
-  const imageSrc = src?.startsWith("/api/public/menu/")
-    ? `${API_BASE}${src}`
-    : src;
+  const safeSrc = safeImageUrl(src);
+  const imageSrc = safeSrc?.startsWith("/api/public/menu/")
+    ? `${API_BASE}${safeSrc}`
+    : safeSrc;
 
   if (!imageSrc || failed) {
     return (
@@ -304,7 +306,7 @@ function LoyaltyPrompt({ qrToken, rewardStatus, loading, error, onManualRefresh,
             {rewards.length ? rewards.map((reward) => {
               const enough = authenticated && Number(rewardStatus.availablePoints || 0) >= Number(reward.pointsRequired || 0);
               return <article className="cm-loyalty-reward-card" key={reward.id}>
-                {reward.imageUrl && <img src={reward.imageUrl} alt={reward.rewardName} loading="lazy" decoding="async" />}
+                {safeImageUrl(reward.imageUrl) && <img src={safeImageUrl(reward.imageUrl)} alt={reward.rewardName} loading="lazy" decoding="async" />}
                 <div><strong>{reward.rewardName}</strong><p>{reward.description || reward.menuItemName || reward.rewardType?.replaceAll("_", " ")}</p><b>{reward.pointsRequired} points</b></div>
                 {authenticated && enough
                   ? <button type="button" className="cm-loyalty-use-button" onClick={() => onUseReward(reward.id)}>Use at Checkout</button>
@@ -821,9 +823,9 @@ function CustomerProfileView({
             </button>
           )}
 
-          {googleMapsUrl && (
+          {safeExternalUrl(googleMapsUrl) && (
             <a
-              href={googleMapsUrl}
+              href={safeExternalUrl(googleMapsUrl)}
               target="_blank"
               rel="noopener noreferrer"
               className="cm-profile-link-item"
