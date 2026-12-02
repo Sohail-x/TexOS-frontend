@@ -112,7 +112,7 @@ export function PublicSiteFooter() {
       <div className="footer-bottom">
         <span>© {new Date().getFullYear()} TexOS. All rights reserved.</span>
           <div className="footer-social-icons">
-            <a href="https://www.instagram.com/texos.co/" target="_blank" rel="noopener noreferrer"> 
+            <a href="https://www.instagram.com/texos.co.in/" target="_blank" rel="noopener noreferrer"> 
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" >
                 <rect x="3" y="3" width="18" height="18" rx="5" />
                 <circle cx="12" cy="12" r="4" />

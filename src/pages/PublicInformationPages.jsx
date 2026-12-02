@@ -172,12 +172,12 @@ const legalPages = {
         "Cookies are small text files stored on your browser by a website. Alongside cookies, modern web apps use browser storage (localStorage and sessionStorage) to keep you signed in and remember interface preferences.",
       ],
       [
-        "2. Strictly Necessary Authentication Cookies",
-        "TexOS uses a server-managed HTTP session cookie (JSESSIONID / HttpSession) for customer menu sessions, order tracking, and loyalty authentication. This cookie is marked HttpOnly and configured with a maximum inactivity interval of 60 days. Because it is strictly necessary to provide the service you request, the platform cannot maintain customer order/loyalty sessions if it is blocked.",
+        "2. Strictly Necessary Authentication & Security Cookies",
+        "TexOS uses strictly necessary cookies that cannot be disabled without breaking login and security:\n• Customer Sessions (`JSESSIONID`): Server-managed HttpOnly session cookie (60-day inactivity timeout) for customer menu sessions, order tracking, and loyalty.\n• Owner & Admin Sessions (`texos_owner_token`, `texos_admin_token`): Signed JWTs stored in HttpOnly, Secure cookies—inaccessible to JavaScript.\n• CSRF Protection (`XSRF-TOKEN`): A security cookie used to verify mutating requests from our official frontend.",
       ],
       [
         "3. Essential Browser Storage (localStorage & sessionStorage)",
-        "• Owner and Admin Portals: Authentication tokens are stored in Secure, HttpOnly cookies and are not accessible to JavaScript. Mutating requests use CSRF protection.\n• Customer Menu (localStorage): Stores saved favorite items (`texos_fav_*`) and cached customer profile info (`texos_customer_*`) per restaurant QR.\n• Kitchen and Order-Approval Staff Portals (sessionStorage): Store temporary staff access tokens that clear when the browser tab/session closes.\n• Theme Preference (localStorage): Stores light/dark mode selection (`texos-theme`).",
+        "• Owner Dashboard UI Cache (`localStorage`): Stores non-sensitive display metadata (`texos-owner`, `texos-restaurants`, `texos-active-restaurant`) so your workspace loads smoothly; no authentication tokens are stored here.\n• Customer Menu (`localStorage`): Stores saved favorite items (`texos_fav_*`) and cached profile info (`texos_customer_*`) per restaurant QR.\n• Kitchen & Order-Approval Staff Portals (`sessionStorage`): Store temporary staff access tokens that clear when the browser tab closes.\n• Theme Preference (`localStorage`): Stores light/dark mode selection (`texos-theme`).",
       ],
       [
         "4. Analytics, Marketing & Third-Party Cookies",
