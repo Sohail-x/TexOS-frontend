@@ -662,7 +662,7 @@ export default function BillingManagement() {
         <section className="bill-modal" role="dialog" aria-modal="true" aria-label="Order bill">
           <button className="bill-modal-close" onClick={() => { setSelectedBill(null); setSelectedReceipt(null); setBillError(""); }} aria-label="Close">×</button>
           {billLoading ? <div className="bill-empty">Loading bill…</div> : billError ? <div className="bill-alert bill-alert-error">No Bill for Canceled Order : {billError}</div> : selectedBill && <>
-            <div className="bill-print-area"><div className="bill-receipt-head"><h2>{selectedBill.restaurantName || "Restaurant"} Bill</h2><p>Order IDs: {(selectedBill.orderNumbers?.length ? selectedBill.orderNumbers : [selectedBill.orderNumber]).map((number, index) => shortOrderId(number, selectedBill.orderIds?.[index])).join(", ")}</p><p>Bill ID: {selectedBill.billNumber || "—"}</p></div>
+            <div className="bill-print-area"><div className="bill-receipt-head"><h2>{selectedBill.restaurantName || "Restaurant"} Bill</h2><p>Order IDs: {(selectedBill.orderNumbers?.length ? selectedBill.orderNumbers : [selectedBill.orderNumber]).map((number, index) => shortOrderId(number, selectedBill.orderIds?.[index])).join(", ")}</p><p>Bill ID: {selectedBill.billNumber || "—"}</p>{(selectedBill.gstin || selectedBill.restaurantGstin) && <p>GSTIN: {selectedBill.gstin || selectedBill.restaurantGstin}</p>}</div>
               <div className="bill-receipt-meta"><span>Date</span><strong>{formatDate(selectedBill.billDate || selectedBill.createdAt)}</strong></div>
               {billItems.length > 0 && <table className="bill-receipt-items"><thead><tr><th>Item</th><th>Qty</th><th>Amount</th></tr></thead><tbody>{billItems.map((item, index) => <tr key={item.id || index}><td>{item.itemName || item.name || "Item"}{item.customization && <small className="bill-item-customization">Request: {item.customization}</small>}</td><td>{item.quantity || 1}</td><td>{money(item.lineTotal ?? item.totalPrice ?? item.unitPrice)}</td></tr>)}</tbody></table>}
               <div className="bill-receipt-totals"><p><span>Subtotal</span><strong>{money(selectedBill.subtotal)}</strong></p><p><span>Tax</span><strong>{money(selectedBill.taxAmount)}</strong></p><p><span>Service charge</span><strong>{money(selectedBill.serviceChargeAmount)}</strong></p>{Number(selectedBill.rewardDiscountAmount) > 0 && <p><span>Cashback applied</span><strong>−{money(selectedBill.rewardDiscountAmount)}</strong></p>}<p className="bill-grand-total"><span>Total</span><strong>{money(selectedBill.totalAmount)}</strong></p></div>
@@ -676,6 +676,7 @@ export default function BillingManagement() {
                 <h2>{selectedReceipt.restaurantName || "Restaurant"}</h2>
                 {selectedReceipt.restaurantAddress && <p>{selectedReceipt.restaurantAddress}</p>}
                 {selectedReceipt.restaurantPhone && <p>{selectedReceipt.restaurantPhone}</p>}
+                {selectedReceipt.restaurantGstin && <p>GSTIN: {selectedReceipt.restaurantGstin}</p>}
                 <small>Receipt {selectedReceipt.receiptNumber}</small>
               </div>
               <div className="bill-receipt-meta"><span>Paid</span><strong>{formatDate(selectedReceipt.paymentDate)}</strong></div>

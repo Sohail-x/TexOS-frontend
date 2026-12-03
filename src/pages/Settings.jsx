@@ -56,6 +56,15 @@ export default function Settings({ owner, restaurants, activeRestaurantId, onOwn
     const active = restaurants?.find((r) => String(r.restaurantId ?? r.id) === String(activeRestaurantId));
     return active?.googleMapsUrl || "";
   });
+  const [hasGstin, setHasGstin] = useState(() => {
+    const active = restaurants?.find((r) => String(r.restaurantId ?? r.id) === String(activeRestaurantId));
+    return Boolean(active?.gstin);
+  });
+  const [editingGstin, setEditingGstin] = useState(false);
+  const [gstin, setGstin] = useState(() => {
+    const active = restaurants?.find((r) => String(r.restaurantId ?? r.id) === String(activeRestaurantId));
+    return active?.gstin || "";
+  });
 
 
   const loadKitchenAccessStatus = useCallback(async () => {
@@ -119,6 +128,9 @@ useEffect(() => {
     const active = restaurants?.find((r) => String(r.restaurantId ?? r.id) === String(activeRestaurantId));
     setOpeningHours(active?.openingHours || "");
     setGoogleMapsUrl(active?.googleMapsUrl || "");
+    setGstin(active?.gstin || "");
+    setHasGstin(Boolean(active?.gstin));
+    setEditingGstin(false);
   }, [activeRestaurantId, restaurants]);
 
   useEffect(() => {
@@ -347,12 +359,16 @@ useEffect(() => {
               address: activeRestaurant.address || "",
               phone: activeRestaurant.phone || "",
               email: activeRestaurant.email || "",
+              gstin: hasGstin ? gstin.trim().toUpperCase() : "",
               googleMapsUrl: googleMapsUrl.trim(),
               openingHours: openingHours.trim(),
             }),
           });
           onRestaurantUpdated?.(updatedRestaurant);
           setGoogleMapsUrl(updatedRestaurant.googleMapsUrl || "");
+          setGstin(updatedRestaurant.gstin || "");
+          setHasGstin(Boolean(updatedRestaurant.gstin));
+          setEditingGstin(false);
         }
       }
 
@@ -484,6 +500,57 @@ useEffect(() => {
                 Customers can use this link from the menu’s Share Review button.
               </small>
             </label>
+          )}
+          {activeRestaurantId && (
+            <div className="db-gstin-settings">
+              {!editingGstin && hasGstin ? (
+                <div className="db-gstin-status-row">
+                  <div>
+                    <strong>GSTIN Added</strong>
+                    <span>{gstin}</span>
+                  </div>
+                  <button
+                    type="button"
+                    className="db-secondary-button"
+                    onClick={() => setEditingGstin(true)}
+                  >
+                    Edit GSTIN
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <label className="db-gstin-toggle">
+                    <input
+                      type="checkbox"
+                      checked={hasGstin}
+                      onChange={(event) => {
+                        const checked = event.target.checked;
+                        setHasGstin(checked);
+                        setEditingGstin(checked || editingGstin);
+                        if (!checked) setGstin("");
+                      }}
+                    />
+                    <span>I have a registered GSTIN</span>
+                  </label>
+                  {editingGstin && hasGstin && (
+                    <label className="db-gstin-input">
+                      GSTIN
+                      <input
+                        type="text"
+                        maxLength={15}
+                        minLength={15}
+                        required
+                        pattern="[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]"
+                        title="Enter a valid 15-character GSTIN"
+                        placeholder="e.g. 19ABCDE1234F1Z5"
+                        value={gstin}
+                        onChange={(event) => setGstin(event.target.value.toUpperCase())}
+                      />
+                    </label>
+                  )}
+                </>
+              )}
+            </div>
           )}
           <div className="db-avatar-field">
             <span>Profile image (optional)</span>
