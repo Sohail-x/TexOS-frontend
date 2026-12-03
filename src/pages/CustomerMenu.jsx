@@ -270,6 +270,7 @@ function LoyaltyPrompt({ qrToken, rewardStatus, loading, error, onManualRefresh,
     onManualRefresh({ from: localDateParam(start), to: localDateParam(rangeEnd) });
   };
   const filteredTransactions = transactions.filter((item) => {
+    if (item.type === "RESERVATION") return false;
     const createdAt = item.createdAt ? new Date(item.createdAt) : null;
     return createdAt && (!historyStart || createdAt >= historyStart) && (!historyEnd || createdAt <= historyEnd);
   });
@@ -288,6 +289,11 @@ function LoyaltyPrompt({ qrToken, rewardStatus, loading, error, onManualRefresh,
         !rewardStatus?.enabled ? <><h2 className="cm-reward-inline-title">Rewards are currently unavailable</h2><p className="cm-reward-inline-desc">This restaurant has not enabled its points-based loyalty program.</p></> :
         <>
           <h2 className="cm-reward-inline-title">Earn points. Enjoy rewards.</h2>
+          <p className="cm-loyalty-earn-note">
+            {Number(rewardStatus.minimumOrderAmount || 0) > 0
+              ? `Minimum order of ${money(rewardStatus.minimumOrderAmount)} required to earn loyalty points (${Number(rewardStatus.pointsPer100 || 0)} pts per ₹100).`
+              : `Earn ${Number(rewardStatus.pointsPer100 || 0)} points per ₹100 on every eligible order.`}
+          </p>
           {authenticated ? <>
             <p className="cm-reward-inline-desc">Welcome, {rewardStatus.customerName || "Customer"}.</p>
             <div className="cm-reward-progress">
@@ -421,6 +427,13 @@ function CheckoutModal({ cart, subtotal, tableNumber, onClose, onPlaceOrder, pla
             {selectedRewardId && <p className="cm-checkout-reward-note">The selected reward will be validated and applied by TexOS before the order is created.</p>}
           </> : <><p>Sign in to your restaurant loyalty account to redeem points.</p><button type="button" className="cm-text-button" onClick={onLogin}>Sign in to use points</button></>}
         </section>}
+        {rewardStatus?.enabled
+          && Number(rewardStatus.minimumOrderAmount || 0) > 0
+          && subtotal < Number(rewardStatus.minimumOrderAmount)
+          && <p className="cm-loyalty-minimum-note">
+            Add {money(Number(rewardStatus.minimumOrderAmount) - subtotal)} more
+            {" "}(min. {money(rewardStatus.minimumOrderAmount)}) to earn loyalty points on this order.
+          </p>}
         <div className="checkout-total">
           <span>Total ({totalItemCount} {totalItemCount === 1 ? "item" : "items"})</span>
           <strong>{money(subtotal)}</strong>
@@ -1628,7 +1641,7 @@ export default function CustomerMenu() {
         {/* Top Restaurant Header */}
         <div className="cm-restaurant-header">
           <div className="cm-header-left">
-            <span className="cm-restaurant-kicker">RESTAURANT</span>
+            <span className="cm-restaurant-kicker">RESTAURANT/CAFE</span>
             <h1 className="cm-restaurant-title">{menu.restaurantName}</h1>
             <div className="cm-header-address-row">
               <svg className="cm-pin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

@@ -263,6 +263,7 @@
   margin: 0;
   font-size: 11px;
   line-height: 1.45;
+  color : whitesmoke
 }
 
 .cm-waiter-call-action .cm-waiter-message {
@@ -2294,6 +2295,20 @@
   color: var(--cm-muted, #7a6a55);
   margin: 0;
   line-height: 1.5;
+}
+.cm-loyalty-earn-note,
+.cm-loyalty-minimum-note {
+  margin: 8px 0 0;
+  padding: 9px 11px;
+  border: 1px solid rgba(232, 115, 42, .22);
+  border-radius: 9px;
+  background: rgba(232, 115, 42, .08);
+  color: var(--cm-muted, #7a6a55);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.cm-loyalty-minimum-note {
+  margin: 0 0 12px;
 }
 
 /* Profile mobile number separator */
