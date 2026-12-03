@@ -460,7 +460,7 @@ useEffect(() => {
       <p className="db-eyebrow">PROFILE & RESTAURANTS</p>
       <h1>Settings</h1> <a className="db-secondary-button" style={{ width: "auto", padding: "0 14px", textDecoration: "none", fontSize: "11px" }} href="/texos-owner-settings-guide.pdf" target="_blank" rel="noopener noreferrer" download="TexOS-Owner-Settings-Guide.pdf" >Owner Settings Guide (PDF)</a>
       <p>Manage your owner profile and restaurant workspaces.</p>
-
+    
       {error && <div role="alert" className="db-settings-alert error">{error}</div>}
       {/* {notice && <div role="status" className="db-settings-alert success">{notice}</div>}  */}
 
