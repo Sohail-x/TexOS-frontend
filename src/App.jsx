@@ -355,14 +355,6 @@ useEffect(() => {
           <p>Bring your menu, orders, kitchen and operations together with TexOS.</p>
           <a href="#home" className="button cta-button">Explore TexOS <span>→</span></a>
         </section>
-        <section className="subscription-refund-notice" aria-labelledby="subscription-refund-heading">
-          <div>
-            <span className="section-kicker">SUBSCRIPTION POLICY</span>
-            <h2 id="subscription-refund-heading">Monthly and yearly subscriptions are non-refundable.</h2>
-            <p>Once a TexOS subscription is activated, its fee is non-refundable. Exceptions required by law or verified duplicate/failed charges are handled under the full policy.</p>
-          </div>
-          <Link className="button button-outline" to="/refund-policy">Read Refund Policy <span>↗</span></Link>
-        </section>
       </main>
 
       <PublicSiteFooter />
