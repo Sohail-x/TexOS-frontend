@@ -74,6 +74,8 @@ export default function BillingManagement() {
   const [customStartDate, setCustomStartDate] = useState("");
   const [customEndDate, setCustomEndDate] = useState("");
   const [activeView, setActiveView] = useState("orders");
+  const [hasMoreOrders, setHasMoreOrders] = useState(false);
+  const [loadingMoreOrders, setLoadingMoreOrders] = useState(false);
   const [activeEditor, setActiveEditor] = useState("");
   const [selectedBill, setSelectedBill] = useState(null);
   const [billLoading, setBillLoading] = useState(false);
@@ -96,6 +98,10 @@ export default function BillingManagement() {
   const [phonePeLoading, setPhonePeLoading] = useState(true);
   const [paymentHistory, setPaymentHistory] = useState([]);
   const [paymentHistoryLoading, setPaymentHistoryLoading] = useState(false);
+  const [paymentHistoryHasMore, setPaymentHistoryHasMore] = useState(false);
+  const [loadingMorePayments, setLoadingMorePayments] = useState(false);
+  const ordersPageRef = useRef(0);
+  const paymentHistoryPageRef = useRef(0);
   const paymentHistoryLoadedRef = useRef(false);
   const paymentHistoryRequestRef = useRef(null);
   const paymentHistoryRestaurantIdRef = useRef("");
@@ -107,16 +113,20 @@ export default function BillingManagement() {
   const [billPaperSize, setBillPaperSize] = useState("80mm");
   const [billPaperSizes, setBillPaperSizes] = useState({});
 
-  const loadOrders = useCallback(async ({ quiet = false } = {}) => {
+  const loadOrders = useCallback(async ({ quiet = false, append = false } = {}) => {
     if (!restaurantId) return;
-    ordersRequestRef.current?.abort();
+    if (append && ordersRequestRef.current) return;
+    if (!append) ordersRequestRef.current?.abort();
     const controller = new AbortController();
     ordersRequestRef.current = controller;
-    if (!quiet) setLoading(true);
+    if (append) setLoadingMoreOrders(true);
+    else if (!quiet) setLoading(true);
     setError("");
     try {
       const { start, end } = getBillingDateBounds(dateFilter, customStartDate, customEndDate);
-      const query = new URLSearchParams({ page: "0", size: "100" });
+      const page = append ? ordersPageRef.current + 1 : 0;
+      const size = dateFilter === "ALL" ? 20 : 100;
+      const query = new URLSearchParams({ page: String(page), size: String(size) });
       if (start) query.set("from", formatLocalDateTimeParam(start));
       if (end) query.set("to", formatLocalDateTimeParam(end));
       const response = await apiFetch(`${API_BASE}/api/restaurants/${requireRestaurantId(restaurantId)}/orders?${query}`, {
@@ -126,7 +136,21 @@ export default function BillingManagement() {
       if (!response.ok) throw new Error(`Could not load orders (HTTP ${response.status}).`);
       const orderList = listFrom(await response.json());
       if (controller.signal.aborted) return;
-      setOrders(orderList);
+      if (append) {
+        setOrders((current) => {
+          const ids = new Set(current.map((order) => order.id));
+          const next = orderList.filter((order) => {
+            if (ids.has(order.id)) return false;
+            ids.add(order.id);
+            return true;
+          });
+          return [...current, ...next];
+        });
+      } else {
+        setOrders(orderList);
+      }
+      setHasMoreOrders(orderList.length === size);
+      ordersPageRef.current = page;
       ordersLoadedRef.current = true;
     } catch (err) {
       if (!controller.signal.aborted) {
@@ -135,7 +159,10 @@ export default function BillingManagement() {
     } finally {
       if (ordersRequestRef.current === controller) {
         ordersRequestRef.current = null;
-        if (!controller.signal.aborted && !quiet) setLoading(false);
+        if (!controller.signal.aborted) {
+          if (!quiet && !append) setLoading(false);
+          if (append) setLoadingMoreOrders(false);
+        }
       }
     }
   }, [customEndDate, customStartDate, dateFilter, restaurantId]);
@@ -183,20 +210,39 @@ export default function BillingManagement() {
     }
   }, [restaurantId]);
 
-  const loadPaymentHistory = useCallback(async () => {
-    if (!restaurantId || paymentHistoryRequestRef.current) return;
+  const loadPaymentHistory = useCallback(async ({ append = false } = {}) => {
+    if (!restaurantId || (append && paymentHistoryRequestRef.current)) return;
+    if (!append && paymentHistoryRequestRef.current) return;
     const controller = new AbortController();
     paymentHistoryRequestRef.current = controller;
-    setPaymentHistoryLoading(true);
+    if (append) setLoadingMorePayments(true);
+    else setPaymentHistoryLoading(true);
     try {
-      const response = await apiFetch(`${API_BASE}/api/restaurants/${requireRestaurantId(restaurantId)}/payments`, {
+      const page = append ? paymentHistoryPageRef.current + 1 : 0;
+      const size = 20;
+      const query = new URLSearchParams({ page: String(page), size: String(size) });
+      const response = await apiFetch(`${API_BASE}/api/restaurants/${requireRestaurantId(restaurantId)}/payments?${query}`, {
         headers: { Accept: "application/json" },
         signal: controller.signal,
       });
       if (!response.ok) throw new Error(`Could not load payment history (HTTP ${response.status}).`);
       const history = listFrom(await response.json());
       if (controller.signal.aborted) return;
-      setPaymentHistory(history);
+      if (append) {
+        setPaymentHistory((current) => {
+          const ids = new Set(current.map((payment) => payment.transactionId));
+          const next = history.filter((payment) => {
+            if (ids.has(payment.transactionId)) return false;
+            ids.add(payment.transactionId);
+            return true;
+          });
+          return [...current, ...next];
+        });
+      } else {
+        setPaymentHistory(history);
+      }
+      setPaymentHistoryHasMore(history.length === size);
+      paymentHistoryPageRef.current = page;
       paymentHistoryLoadedRef.current = true;
     } catch (err) {
       if (!controller.signal.aborted) {
@@ -206,7 +252,10 @@ export default function BillingManagement() {
     } finally {
       if (paymentHistoryRequestRef.current === controller) {
         paymentHistoryRequestRef.current = null;
-        if (!controller.signal.aborted) setPaymentHistoryLoading(false);
+        if (!controller.signal.aborted) {
+          setPaymentHistoryLoading(false);
+          setLoadingMorePayments(false);
+        }
       }
     }
   }, [restaurantId]);
@@ -214,11 +263,14 @@ export default function BillingManagement() {
   useEffect(() => {
     if (!restaurantId) {
       setOrders([]);
+      setHasMoreOrders(false);
+      ordersPageRef.current = 0;
       setLoading(false);
       ordersLoadedRef.current = false;
       loadedRestaurantIdRef.current = "";
       return;
     }
+    if (activeView !== "orders") return;
     const quiet = ordersLoadedRef.current && loadedRestaurantIdRef.current === restaurantId;
     loadedRestaurantIdRef.current = restaurantId;
     loadOrders({ quiet });
@@ -226,7 +278,16 @@ export default function BillingManagement() {
       ordersRequestRef.current?.abort();
       ordersRequestRef.current = null;
     };
-  }, [loadOrders, restaurantId]);
+  }, [activeView, loadOrders, restaurantId]);
+
+  const localFiltersRef = useRef({ search });
+  useEffect(() => {
+    const changed = localFiltersRef.current.search !== search;
+    localFiltersRef.current = { search };
+    if (!changed || !ordersLoadedRef.current || activeView !== "orders") return undefined;
+    const timeout = setTimeout(() => loadOrders(), 200);
+    return () => clearTimeout(timeout);
+  }, [activeView, loadOrders, search]);
 
   useEffect(() => {
     if (!restaurantId) {
@@ -244,13 +305,15 @@ export default function BillingManagement() {
       paymentHistoryRequestRef.current = null;
       paymentHistoryRestaurantIdRef.current = restaurantId;
       paymentHistoryLoadedRef.current = false;
+      paymentHistoryPageRef.current = 0;
+      setPaymentHistoryHasMore(false);
       setPaymentHistory([]);
       setPaymentHistoryLoading(false);
     }
     if (!restaurantId) {
       return;
     }
-    if (activeView === "payments" && !paymentHistoryLoadedRef.current) {
+    if (activeView === "payments") {
       loadPaymentHistory();
     }
   }, [activeView, loadPaymentHistory, restaurantId]);
@@ -612,7 +675,7 @@ export default function BillingManagement() {
       </div>
 
       {activeView === "orders" ? <section className="bill-card bill-orders-card">
-        <div className="bill-card-heading"><div><h2>Order bills</h2><p>Orders from the same table sitting are combined into one bill. All related order IDs appear on the bill.</p></div><span className="bill-count">{filteredOrders.length} of {orders.length} orders</span></div>
+        <div className="bill-card-heading"><div><h2>Order bills</h2><p>Orders from the same table sitting are combined into one bill. All related order IDs appear on the bill.</p></div><span className="bill-count">{filteredOrders.length} orders shown</span></div>
         <div className="bill-search"><span>⌕</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search order, table or payment status…"/></div>
         {loading ? <div className="bill-empty">Loading billing records…</div> : filteredOrders.length === 0 ? <div className="bill-empty">No matching orders found.</div> : (
           <div className="bill-table-wrap"><table className="bill-table"><thead><tr><th>ORDER</th><th>TABLE</th><th>AMOUNT</th><th>PAYMENT</th><th>DATE</th><th>ACTIONS</th></tr></thead><tbody>
@@ -649,13 +712,33 @@ export default function BillingManagement() {
             </tr>)}
           </tbody></table></div>
         )}
+        {!loading && hasMoreOrders && <div className="bill-load-more-wrap">
+          <button
+            type="button"
+            className="bill-view-button"
+            onClick={() => loadOrders({ append: true })}
+            disabled={loadingMoreOrders}
+          >
+            {loadingMoreOrders ? "Loading…" : "Load More"}
+          </button>
+        </div>}
       </section> : <section className="bill-card bill-payment-history-card">
-        <div className="bill-card-heading"><div><h2>Payment history</h2><p>Verified PhonePe payments and authorized offline collections.</p></div><span className="bill-count">{paymentHistory.length} payments</span></div>
+        <div className="bill-card-heading"><div><h2>Payment history</h2><p>Verified PhonePe payments and authorized offline collections.</p></div><span className="bill-count">{paymentHistory.length} payments shown</span></div>
         {paymentHistoryLoading ? <div className="bill-empty">Loading payment history…</div> : paymentHistory.length === 0 ? <div className="bill-empty">No payments have been recorded yet.</div> : (
           <div className="bill-table-wrap"><table className="bill-table"><thead><tr><th>DATE</th><th>ORDERS</th><th>TABLE</th><th>AMOUNT</th><th>METHOD</th><th>STATUS</th><th>RECEIPT</th></tr></thead><tbody>
             {paymentHistory.map((payment) => <tr key={payment.transactionId}><td>{formatDate(payment.paidAt || payment.createdAt)}</td><td>{(payment.orderNumbers || []).map((number) => shortOrderId(number)).join(", ") || "—"}</td><td>{payment.tableNumber || "—"}</td><td>{money(payment.amount)}</td><td>{payment.paymentMethod || "—"}</td><td><span className={`bill-status ${String(payment.paymentStatus || "").toLowerCase()}`}>{payment.paymentStatus || "UNKNOWN"}</span></td><td>{payment.paymentStatus === "PAID" && <button className="bill-view-button" onClick={() => openReceipt({ id: payment.transactionId })}>View receipt</button>}</td></tr>)}
           </tbody></table></div>
         )}
+        {!paymentHistoryLoading && paymentHistoryHasMore && <div className="bill-load-more-wrap">
+          <button
+            type="button"
+            className="bill-view-button"
+            onClick={() => loadPaymentHistory({ append: true })}
+            disabled={loadingMorePayments}
+          >
+            {loadingMorePayments ? "Loading…" : "Load More"}
+          </button>
+        </div>}
       </section>}
 
       {(billLoading || billError || selectedBill || selectedReceipt) && <div className="bill-modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) { setSelectedBill(null); setSelectedReceipt(null); setBillError(""); } }}>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { API_BASE, apiFetch, requireRestaurantId, shortOrderId, useActiveRestaurantId } from "./restaurantApi";
 import "./ReportsAnalytics.css";
 
@@ -31,25 +31,66 @@ export default function ReportsAnalytics() {
   const [period, setPeriod] = useState("all");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [hasMoreOrders, setHasMoreOrders] = useState(false);
+  const [loadingMoreOrders, setLoadingMoreOrders] = useState(false);
   const [error, setError] = useState("");
+  const ordersPageRef = useRef(0);
+  const ordersRequestRef = useRef(null);
 
-  const loadOrders = useCallback(async (quiet = false) => {
-    if (quiet) setRefreshing(true); else setLoading(true);
+  const loadOrders = useCallback(async (quiet = false, append = false) => {
+    if (append && ordersRequestRef.current) return;
+    if (!append) ordersRequestRef.current?.abort();
+    const controller = new AbortController();
+    ordersRequestRef.current = controller;
+    if (append) setLoadingMoreOrders(true);
+    else if (quiet) setRefreshing(true);
+    else setLoading(true);
     setError("");
     try {
+      const page = append ? ordersPageRef.current + 1 : 0;
+      const size = period === "all" ? 20 : 100;
+      const query = new URLSearchParams({
+        period: String(period),
+        page: String(page),
+        size: String(size),
+      });
       const response = await apiFetch(
-        `${API_BASE}/api/restaurants/${requireRestaurantId(restaurantId)}/dashboard/analytics?period=${encodeURIComponent(period)}`,
-        { headers: { Accept: "application/json" } }
+        `${API_BASE}/api/restaurants/${requireRestaurantId(restaurantId)}/dashboard/analytics?${query}`,
+        { headers: { Accept: "application/json" }, signal: controller.signal }
       );
       if (!response.ok) throw new Error(`Could not load report data (HTTP ${response.status}).`);
       const data = await response.json();
+      if (controller.signal.aborted) return;
       setAnalytics(data);
-      setOrders(getOrders(data));
+      const pageOrders = getOrders(data);
+      if (append) {
+        setOrders((current) => {
+          const ids = new Set(current.map((order) => order.id));
+          const next = pageOrders.filter((order) => {
+            if (ids.has(order.id)) return false;
+            ids.add(order.id);
+            return true;
+          });
+          return [...current, ...next];
+        });
+      } else {
+        setOrders(pageOrders);
+      }
+      setHasMoreOrders(pageOrders.length === size);
+      ordersPageRef.current = page;
     } catch (err) {
-      setError(err.message || "Unable to load reports from the backend.");
+      if (!controller.signal.aborted) {
+        setError(err.message || "Unable to load reports from the backend.");
+      }
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (ordersRequestRef.current === controller) {
+        ordersRequestRef.current = null;
+        if (!controller.signal.aborted) {
+          setLoading(false);
+          setRefreshing(false);
+          setLoadingMoreOrders(false);
+        }
+      }
     }
   }, [period, restaurantId]);
 
@@ -67,6 +108,7 @@ export default function ReportsAnalytics() {
     });
     return () => {
       active = false;
+      ordersRequestRef.current?.abort();
     };
   }, [loadOrders, restaurantId]);
 
@@ -136,8 +178,18 @@ export default function ReportsAnalytics() {
           </div>
           <article className="reports-card reports-history"><div className="reports-card-heading"><div><h2>Order History</h2><p>{stats.total} orders · {period === "all" ? "All available dates" : period === "1" ? "Today" : `Last ${period} days`}</p></div><span className="reports-period-note">{formatDate(new Date())}</span></div>
             {filtered.length === 0 ? <p className="reports-empty">No orders found for this period.</p> : <div className="reports-table-wrap"><table><thead><tr><th>Order</th><th>Date</th><th>Table</th><th>Items</th><th>Payment</th><th>Amount</th></tr></thead><tbody>{[...filtered].sort((a,b) => (orderDate(b)?.getTime() || 0) - (orderDate(a)?.getTime() || 0)).map((order) => <tr key={order.id || order.orderNumber}><td>{shortOrderId(order.orderNumber, order.id)}</td><td>{formatDate(orderDate(order))}</td><td>{order.tableNumber || order.table?.tableNumber || "—"}</td><td>{(order.items || []).map((item) => `${item.itemName || "Item"} × ${item.quantity || 1}${item.customization ? ` (Request: ${item.customization})` : ""}`).join(", ") || "—"}</td><td><span className={`reports-payment ${String(order.paymentStatus || "PENDING").toLowerCase()}`}>{order.paymentStatus || "PENDING"}</span></td><td>{money(amount(order))}</td></tr>)}</tbody></table></div>}
+            {!loading && hasMoreOrders && <div className="reports-load-more-wrap">
+              <button
+                type="button"
+                className="reports-load-more"
+                onClick={() => loadOrders(false, true)}
+                disabled={loadingMoreOrders}
+              >
+                {loadingMoreOrders ? "Loading…" : "Load More"}
+              </button>
+            </div>}
           </article>
-          <p className="reports-footnote">Reports are calculated from the orders returned by your backend. Revenue includes paid orders only. Date filters use the order timestamps available in the response.</p>
+          <p className="reports-footnote">KPIs and charts use all matching database records. The order history table is paginated; revenue includes paid orders only.</p>
         </>
       )}
     </section>

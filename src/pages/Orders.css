@@ -89,3 +89,4 @@
   .texos-dashboard[data-theme="dark"] .orders-detail-modal { background:#fff; color:#102a43; }
   .texos-dashboard[data-theme="dark"] .orders-detail-modal * { color:#102a43; border-color:#dce7ed; }
 }
+.orders-load-more-wrap{display:flex;justify-content:center;margin-top:16px}

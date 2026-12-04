@@ -64,6 +64,7 @@ function getOrderDateBounds(dateFilter, fromDate, toDate) {
 export default function Orders() {
   const restaurantId = useActiveRestaurantId();
   const [orders, setOrders] = useState([]);
+  const [orderMetrics, setOrderMetrics] = useState(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
@@ -75,22 +76,30 @@ export default function Orders() {
   const [toDate, setToDate] = useState("");
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [updatingOrderId, setUpdatingOrderId] = useState(null);
+  const [hasMoreOrders, setHasMoreOrders] = useState(false);
+  const [loadingMoreOrders, setLoadingMoreOrders] = useState(false);
+  const ordersPageRef = useRef(0);
   const ordersRequestRef = useRef(null);
+  const metricsRequestRef = useRef(null);
   const ordersLoadedRef = useRef(false);
   const loadedRestaurantIdRef = useRef("");
   const liveConnectedRef = useRef(false);
 
-  const loadOrders = useCallback(async ({ quiet = false } = {}) => {
-    if (ordersRequestRef.current) return;
+  const loadOrders = useCallback(async ({ quiet = false, append = false } = {}) => {
+    if (!restaurantId || (append && ordersRequestRef.current)) return;
+    if (!append) ordersRequestRef.current?.abort();
     const controller = new AbortController();
     ordersRequestRef.current = controller;
-    if (quiet) setRefreshing(true);
+    if (append) setLoadingMoreOrders(true);
+    else if (quiet) setRefreshing(true);
     else setLoading(true);
     setError("");
 
     try {
       const { start, end } = getOrderDateBounds(dateFilter, fromDate, toDate);
-      const query = new URLSearchParams({ page: "0", size: "100" });
+      const page = append ? ordersPageRef.current + 1 : 0;
+      const size = dateFilter === "ALL" ? 20 : 100;
+      const query = new URLSearchParams({ page: String(page), size: String(size) });
       if (start) query.set("from", formatLocalDateTimeParam(start));
       if (end) query.set("to", formatLocalDateTimeParam(end));
       const response = await apiFetch(
@@ -106,11 +115,25 @@ export default function Orders() {
       const data = await response.json();
       const list = Array.isArray(data) ? data : data?.content || data?.orders || [];
       if (controller.signal.aborted) return;
-      setOrders(list);
+      if (append) {
+        setOrders((current) => {
+          const ids = new Set(current.map((order) => order.id));
+          const next = list.filter((order) => {
+            if (ids.has(order.id)) return false;
+            ids.add(order.id);
+            return true;
+          });
+          return [...current, ...next];
+        });
+      } else {
+        setOrders(list);
+      }
+      setHasMoreOrders(list.length === size);
+      ordersPageRef.current = page;
       ordersLoadedRef.current = true;
       setSelectedOrder((current) => {
         if (!current) return current;
-        return list.find((order) => order.id === current.id) || null;
+        return list.find((order) => order.id === current.id) || (append ? current : null);
       });
     } catch (err) {
       if (!controller.signal.aborted) {
@@ -122,10 +145,23 @@ export default function Orders() {
         if (!controller.signal.aborted) {
           setLoading(false);
           setRefreshing(false);
+          setLoadingMoreOrders(false);
         }
       }
     }
   }, [dateFilter, fromDate, restaurantId, toDate]);
+
+  const localFiltersRef = useRef({ search, statusFilter, paymentFilter });
+  useEffect(() => {
+    const previous = localFiltersRef.current;
+    const changed = previous.search !== search
+      || previous.statusFilter !== statusFilter
+      || previous.paymentFilter !== paymentFilter;
+    localFiltersRef.current = { search, statusFilter, paymentFilter };
+    if (!changed || !ordersLoadedRef.current) return undefined;
+    const timeout = setTimeout(() => loadOrders(), 200);
+    return () => clearTimeout(timeout);
+  }, [loadOrders, paymentFilter, search, statusFilter]);
 
   useLiveUpdates({
     enabled: Boolean(restaurantId),
@@ -152,6 +188,8 @@ export default function Orders() {
       if (!restaurantId) {
         setOrders([]);
         setSelectedOrder(null);
+        setHasMoreOrders(false);
+        ordersPageRef.current = 0;
         setLoading(false);
         loadedRestaurantIdRef.current = "";
         return;
@@ -167,6 +205,45 @@ export default function Orders() {
       ordersRequestRef.current = null;
     };
   }, [loadOrders, restaurantId]);
+
+  useEffect(() => {
+    if (!restaurantId) {
+      setOrderMetrics(null);
+      return undefined;
+    }
+    const controller = new AbortController();
+    metricsRequestRef.current?.abort();
+    metricsRequestRef.current = controller;
+    setOrderMetrics(null);
+    const { start, end } = getOrderDateBounds(dateFilter, fromDate, toDate);
+    const query = new URLSearchParams({
+      period: dateFilter === "ALL" || dateFilter === "CUSTOM" ? "all" : dateFilter,
+      page: "0",
+      size: "1",
+    });
+    if (start) query.set("from", formatLocalDateTimeParam(start));
+    if (end) query.set("to", formatLocalDateTimeParam(end));
+
+    apiFetch(
+      `${API_BASE}/api/restaurants/${requireRestaurantId(restaurantId)}/dashboard/analytics?${query}`,
+      { headers: { Accept: "application/json" }, signal: controller.signal },
+    ).then(async (response) => {
+      if (!response.ok) {
+        throw new Error(`Could not load order totals (HTTP ${response.status}).`);
+      }
+      const data = await response.json();
+      if (!controller.signal.aborted) setOrderMetrics(data);
+    }).catch((err) => {
+      if (!controller.signal.aborted) {
+        setError(getErrorMessage(err, "Could not load order totals."));
+      }
+    });
+
+    return () => {
+      controller.abort();
+      if (metricsRequestRef.current === controller) metricsRequestRef.current = null;
+    };
+  }, [dateFilter, fromDate, restaurantId, toDate]);
 
   const filteredOrders = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -200,12 +277,18 @@ export default function Orders() {
     });
   }, [orders, search, statusFilter, paymentFilter, dateFilter, fromDate, toDate]);
 
-  const counts = useMemo(() => ({
-    all: filteredOrders.length,
-    active: filteredOrders.filter((order) => ["NEW", "ACCEPTED", "PREPARING", "READY"].includes(order.orderStatus)).length,
-    pending: filteredOrders.filter((order) => order.paymentStatus === "PENDING").length,
-    paid: filteredOrders.filter((order) => order.paymentStatus === "PAID").length,
-  }), [filteredOrders]);
+  const counts = useMemo(() => {
+    const statusCounts = new Map(
+      (orderMetrics?.statusCounts || []).map((item) => [item.status, Number(item.count || 0)]),
+    );
+    return {
+      all: Number(orderMetrics?.total || 0),
+      active: ["NEW", "ACCEPTED", "PREPARING", "READY"]
+        .reduce((total, status) => total + (statusCounts.get(status) || 0), 0),
+      pending: Number(orderMetrics?.pending || 0),
+      paid: Number(orderMetrics?.paid || 0),
+    };
+  }, [orderMetrics]);
 
   async function updateStatus(order, newStatus) {
     if (!order?.id || newStatus === order.orderStatus) return;
@@ -258,10 +341,10 @@ export default function Orders() {
       </div>
 
       <div className="orders-summary-grid">
-        <article><span>All orders</span><strong>{counts.all}</strong></article>
-        <article><span>Active orders</span><strong>{counts.active}</strong></article>
-        <article><span>Pending payments</span><strong>{counts.pending}</strong></article>
-        <article><span>Paid orders</span><strong>{counts.paid}</strong></article>
+        <article><span>All orders</span><strong>{orderMetrics ? counts.all : "—"}</strong></article>
+        <article><span>Active orders</span><strong>{orderMetrics ? counts.active : "—"}</strong></article>
+        <article><span>Pending payments</span><strong>{orderMetrics ? counts.pending : "—"}</strong></article>
+        <article><span>Paid orders</span><strong>{orderMetrics ? counts.paid : "—"}</strong></article>
       </div>
 
       {error && <div className="orders-error" role="alert">{error}</div>}
@@ -352,6 +435,16 @@ export default function Orders() {
             </table>
           </div>
         )}
+        {!loading && hasMoreOrders && <div className="orders-load-more-wrap">
+          <button
+            className="orders-refresh-button"
+            type="button"
+            onClick={() => loadOrders({ append: true })}
+            disabled={loadingMoreOrders}
+          >
+            {loadingMoreOrders ? "Loading…" : "Load More"}
+          </button>
+        </div>}
       </div>
 
       {selectedOrder && (

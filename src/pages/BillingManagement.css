@@ -92,6 +92,7 @@
 }
 
 .bill-settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-bottom:18px;align-items:start}
+.bill-load-more-wrap{display:flex;justify-content:center;margin-top:16px}
 .bill-settings-card .bill-card-heading{align-items:center}
 .bill-settings-edit{white-space:nowrap;flex-shrink:0}
 .bill-settings-summary{margin:0;color:#7b8796;font-size:11px;line-height:1.5}

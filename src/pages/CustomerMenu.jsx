@@ -232,7 +232,7 @@ function QuantityControl({ quantity, onChange, compact = false }) {
 // A manual "↻ Refresh reward data" button lets customers refresh on demand.
 function LoyaltyPrompt({ qrToken, rewardStatus, loading, error, onManualRefresh, onLoadMore, onUseReward }) {
   const navigate = useNavigate();
-  const [historyPeriod, setHistoryPeriod] = useState("lastWeek");
+  const [historyPeriod, setHistoryPeriod] = useState("all");
   const [historyFrom, setHistoryFrom] = useState("");
   const [historyTo, setHistoryTo] = useState("");
   const returnToRewards = { returnToRewards: true };
@@ -241,19 +241,27 @@ function LoyaltyPrompt({ qrToken, rewardStatus, loading, error, onManualRefresh,
   const transactions = Array.isArray(rewardStatus?.transactions) ? rewardStatus.transactions : [];
   const now = new Date();
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const historyStart = historyPeriod === "today"
+  const historyStart = historyPeriod === "all"
+    ? null
+    : historyPeriod === "today"
     ? startOfToday
     : historyPeriod === "lastWeek"
       ? new Date(startOfToday.getTime() - 6 * 24 * 60 * 60 * 1000)
       : historyPeriod === "lastMonth"
         ? new Date(now.getFullYear(), now.getMonth() - 1, 1)
         : historyFrom ? new Date(`${historyFrom}T00:00:00`) : null;
-  const historyEnd = historyPeriod === "lastMonth"
+  const historyEnd = historyPeriod === "all"
+    ? now
+    : historyPeriod === "lastMonth"
     ? new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59, 999)
     : historyPeriod === "custom"
       ? historyTo ? new Date(`${historyTo}T23:59:59.999`) : null
       : now;
   const refreshHistory = (period = historyPeriod, customFrom = historyFrom, customTo = historyTo) => {
+    if (period === "all") {
+      onManualRefresh(null);
+      return;
+    }
     if (period === "custom") {
       if (customFrom && customTo && customFrom <= customTo) onManualRefresh({ from: customFrom, to: customTo });
       return;
@@ -325,6 +333,7 @@ function LoyaltyPrompt({ qrToken, rewardStatus, loading, error, onManualRefresh,
               <h3>Points history</h3>
               <div className="cm-loyalty-history-filters">
                 <select aria-label="Filter points history" value={historyPeriod} onChange={(event) => { setHistoryPeriod(event.target.value); refreshHistory(event.target.value); }}>
+                  <option value="all">All history</option>
                   <option value="lastWeek">Last week</option>
                   <option value="today">Today</option>
                   <option value="lastMonth">Last Month</option>
@@ -728,6 +737,9 @@ function CustomerProfileView({
   deletionMessage,
   paymentHistory,
   paymentHistoryError,
+  paymentHistoryLoading,
+  paymentHistoryHasMore,
+  onLoadMorePaymentHistory,
   qrToken,
 }) {
   const navigate = useNavigate();
@@ -849,9 +861,10 @@ function CustomerProfileView({
           )}
         </div>
 
-        {(paymentHistory.length > 0 || paymentHistoryError) && <section className="cm-profile-payment-history">
+        {(paymentHistory.length > 0 || paymentHistoryError || paymentHistoryLoading) && <section className="cm-profile-payment-history">
           <span className="cm-eyebrow">PAYMENT HISTORY</span>
           {paymentHistoryError && <p className="cm-error">{paymentHistoryError}</p>}
+          {paymentHistoryLoading && paymentHistory.length === 0 && <p className="cm-modal-muted">Loading payment history…</p>}
           {paymentHistory.map((payment) => (
             <div className="cm-profile-payment-row" key={payment.transactionId}>
               <span>{(payment.orderNumbers || []).join(", ") || "Restaurant bill"}<small>
@@ -862,6 +875,14 @@ function CustomerProfileView({
               <strong>{money(payment.amount)}</strong>
             </div>
           ))}
+          {paymentHistoryHasMore && <button
+            type="button"
+            className="cm-text-button"
+            disabled={paymentHistoryLoading}
+            onClick={onLoadMorePaymentHistory}
+          >
+            {paymentHistoryLoading ? "Loading…" : "Load More"}
+          </button>}
         </section>}
 
         {session?.authenticated && (
@@ -1029,6 +1050,8 @@ export default function CustomerMenu() {
   const rewardHistoryRangeRef = useRef(null);
   const rewardStatusRequestIdRef = useRef(0);
   const rewardStatusAbortRef = useRef(null);
+  const customerPaymentHistoryPageRef = useRef(0);
+  const customerPaymentHistoryRequestRef = useRef(null);
 
   const [customerSession, setCustomerSession] = useState(() => {
     try {
@@ -1088,7 +1111,9 @@ export default function CustomerMenu() {
   const [waiterBusy, setWaiterBusy] = useState(false);
   const [waiterError, setWaiterError] = useState("");
   const [customerPaymentHistory, setCustomerPaymentHistory] = useState([]);
+  const [customerPaymentHistoryLoading, setCustomerPaymentHistoryLoading] = useState(false);
   const [customerPaymentHistoryError, setCustomerPaymentHistoryError] = useState("");
+  const [customerPaymentHistoryHasMore, setCustomerPaymentHistoryHasMore] = useState(false);
 
   const loadMenu = useCallback(async () => {
     setLoading(true);
@@ -1113,24 +1138,29 @@ export default function CustomerMenu() {
     setRewardLoading(true);
     setRewardError("");
     try {
-      const end = new Date();
-      const defaultStart = new Date(end.getFullYear(), end.getMonth(), end.getDate() - 6);
-      const activeRange = append && rewardHistoryRangeRef.current
-        ? rewardHistoryRangeRef.current
-        : {
-          from: historyRange?.from || localDateParam(defaultStart),
-          to: historyRange?.to || localDateParam(end),
-        };
-      if (!append || !rewardHistoryRangeRef.current) rewardHistoryRangeRef.current = activeRange;
-      const { from, to } = activeRange;
-      const status = await api(`/api/loyalty/status?qrToken=${encodeURIComponent(qrToken)}&from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&historyPage=${page}&historySize=20`, { signal: controller.signal });
+      const activeRange = append ? rewardHistoryRangeRef.current : historyRange || null;
+      if (!append) rewardHistoryRangeRef.current = activeRange;
+      const pageSize = activeRange ? 100 : 20;
+      const query = new URLSearchParams({
+        qrToken,
+        historyPage: String(page),
+        historySize: String(pageSize),
+      });
+      if (activeRange?.from && activeRange?.to) {
+        query.set("from", activeRange.from);
+        query.set("to", activeRange.to);
+      }
+      const status = await api(`/api/loyalty/status?${query}`, { signal: controller.signal });
       if (requestId !== rewardStatusRequestIdRef.current) return;
       if (append) {
         setRewardStatus((current) => {
           const currentTransactions = current?.transactions || [];
           const currentIds = new Set(currentTransactions.map((transaction) => transaction.id));
-          const nextTransactions = (status.transactions || [])
-            .filter((transaction) => !currentIds.has(transaction.id));
+          const nextTransactions = (status.transactions || []).filter((transaction) => {
+            if (currentIds.has(transaction.id)) return false;
+            currentIds.add(transaction.id);
+            return true;
+          });
           return {
             ...status,
             transactions: [...currentTransactions, ...nextTransactions],
@@ -1283,21 +1313,66 @@ export default function CustomerMenu() {
     }
   };
 
-  const loadCustomerPaymentHistory = useCallback(async () => {
+  const loadCustomerPaymentHistoryPage = useCallback(async ({ append = false } = {}) => {
+    if (customerPaymentHistoryRequestRef.current && append) return;
+    if (!append) customerPaymentHistoryRequestRef.current?.abort();
+    const controller = new AbortController();
+    customerPaymentHistoryRequestRef.current = controller;
+    const page = append ? customerPaymentHistoryPageRef.current + 1 : 0;
+    const size = 20;
+    setCustomerPaymentHistoryLoading(true);
+    setCustomerPaymentHistoryError("");
     try {
+      const query = new URLSearchParams({
+        qrToken,
+        page: String(page),
+        size: String(size),
+      });
       const history = await api(
-        `/api/public/orders/payment-history?qrToken=${encodeURIComponent(qrToken)}`,
+        `/api/public/orders/payment-history?${query}`,
+        { signal: controller.signal },
       );
-      setCustomerPaymentHistory(Array.isArray(history) ? history : []);
-      setCustomerPaymentHistoryError("");
+      if (controller.signal.aborted) return;
+      const rows = Array.isArray(history) ? history : [];
+      if (append) {
+        setCustomerPaymentHistory((current) => {
+          const ids = new Set(current.map((payment) => payment.transactionId));
+          const next = rows.filter((payment) => {
+            if (ids.has(payment.transactionId)) return false;
+            ids.add(payment.transactionId);
+            return true;
+          });
+          return [...current, ...next];
+        });
+      } else {
+        setCustomerPaymentHistory(rows);
+      }
+      setCustomerPaymentHistoryHasMore(rows.length === size);
+      customerPaymentHistoryPageRef.current = page;
     } catch (error) {
-      setCustomerPaymentHistoryError(error.message || "Payment history could not be loaded.");
+      if (!controller.signal.aborted) {
+        setCustomerPaymentHistoryError(error.message || "Payment history could not be loaded.");
+      }
+    } finally {
+      if (customerPaymentHistoryRequestRef.current === controller) {
+        customerPaymentHistoryRequestRef.current = null;
+        if (!controller.signal.aborted) setCustomerPaymentHistoryLoading(false);
+      }
     }
   }, [qrToken]);
 
   useEffect(() => {
-    if (activeNavTab === "profile") loadCustomerPaymentHistory();
-  }, [activeNavTab, loadCustomerPaymentHistory]);
+    customerPaymentHistoryRequestRef.current?.abort();
+    customerPaymentHistoryRequestRef.current = null;
+    customerPaymentHistoryPageRef.current = 0;
+    setCustomerPaymentHistory([]);
+    setCustomerPaymentHistoryHasMore(false);
+    setCustomerPaymentHistoryLoading(false);
+  }, [qrToken]);
+
+  useEffect(() => {
+    if (activeNavTab === "profile") loadCustomerPaymentHistoryPage();
+  }, [activeNavTab, loadCustomerPaymentHistoryPage]);
 
   useEffect(() => {
     if (!completedOrder || !menu) return;
@@ -1753,6 +1828,9 @@ export default function CustomerMenu() {
             deletionMessage={customerDeletionMessage}
             paymentHistory={customerPaymentHistory}
             paymentHistoryError={customerPaymentHistoryError}
+            paymentHistoryLoading={customerPaymentHistoryLoading}
+            paymentHistoryHasMore={customerPaymentHistoryHasMore}
+            onLoadMorePaymentHistory={() => loadCustomerPaymentHistoryPage({ append: true })}
             qrToken={qrToken}
           />
         ) : activeNavTab === "reward" ? (
