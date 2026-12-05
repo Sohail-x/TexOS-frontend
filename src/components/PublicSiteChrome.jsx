@@ -41,7 +41,7 @@ export function PublicSiteHeader({ theme, onToggleTheme }) {
   return (
     <header className="navbar">
       <Link className="brand" to="/" aria-label="TexOS home">
-        <span className="brand-icon">T</span>
+        <img className="brand-icon" src="/favicon.png" alt="TexOS" />
         <span>Tex<span className="brand-highlight">OS</span></span>
       </Link>
       
@@ -91,7 +91,7 @@ export function PublicSiteFooter() {
       <div className="footer-main">
         <div className="footer-brand-block">
           <Link className="brand footer-brand" to="/">
-            <span className="brand-icon">T</span>
+            <img className="brand-icon" src="/favicon.png" alt="TexOS" />
             <span>Tex<span className="brand-highlight">OS</span></span>
           </Link>
           <p>One Platform. Every Restaurant Operation.</p>

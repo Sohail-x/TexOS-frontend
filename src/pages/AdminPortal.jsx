@@ -484,7 +484,7 @@ export default function AdminPortal() {
     return <main className="admin-login-page" data-theme={theme}>
       {themeToggle}
       <form className="admin-login-card" onSubmit={login}>
-        <span className="admin-brand-mark">T</span>
+        <img className="admin-brand-mark" src="/favicon.png" alt="TexOS" />
         <p className="admin-eyebrow">TEXOS ADMINISTRATION</p>
         <h1>Admin sign in</h1>
         <p>Sign in to publish platform announcements for restaurant owners.</p>
@@ -497,7 +497,7 @@ export default function AdminPortal() {
   }
 
   return <main className="admin-page" data-theme={theme}>
-    <header className="admin-header"><div><span className="admin-brand-mark">T</span><div><p className="admin-eyebrow">TEXOS PLATFORM</p><h1>Welcome Admin, Md Sohail (Founder of TexOS)</h1></div></div><div className="admin-header-actions">{themeToggle}<button type="button" className="admin-secondary-button" onClick={() => document.getElementById("admin-compliance-export")?.scrollIntoView({ behavior: "smooth" })}>Export Compliance Data</button><button type="button" className="admin-secondary-button" onClick={logout}>Sign out</button></div></header>
+    <header className="admin-header"><div><img className="admin-brand-mark" src="/favicon.png" alt="TexOS" /><div><p className="admin-eyebrow">TEXOS PLATFORM</p><h1>Welcome Admin, Md Sohail (Founder of TexOS)</h1></div></div><div className="admin-header-actions">{themeToggle}<button type="button" className="admin-secondary-button" onClick={() => document.getElementById("admin-compliance-export")?.scrollIntoView({ behavior: "smooth" })}>Export Compliance Data</button><button type="button" className="admin-secondary-button" onClick={logout}>Sign out</button></div></header>
     <nav className="admin-section-nav" aria-label="Admin sections">
       <a href="#admin-subscriptions">Subscriptions</a>
       <a href="#admin-plans">Subscription plans</a>

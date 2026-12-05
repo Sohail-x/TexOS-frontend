@@ -29,7 +29,7 @@
 }
 .db-brand { display:flex; align-items:center; gap:10px; padding:0 10px; color:var(--db-text); text-decoration:none; font-size:24px; font-weight:800; letter-spacing:-1px; }
 .db-brand > span:last-child > span { color:var(--db-cyan); }
-.db-brand-mark { width:34px; height:34px; display:grid; place-items:center; border-radius:10px; background:var(--db-cyan); color:#ffffff; font-size:21px; }
+.db-brand-mark { width:34px; height:34px; display:block; object-fit:contain; border-radius:10px; }
 .db-switch-chevron,.db-profile-chevron { color:var(--db-muted); font-size:18px; }
 .db-nav-label { margin:32px 10px 10px; color:var(--db-subtle); font-size:9px; font-weight:800; letter-spacing:1.5px; }
 .db-nav { display:flex; flex-direction:column; gap:4px; }
@@ -203,7 +203,6 @@
 .db-nav-item:hover,
 .db-quick-actions button:hover,
 .db-secondary-button:hover { background: #e0f7fa; }
-.db-brand-mark,
 .db-primary-button { background: #00b4d8; color: #ffffff; }
 .db-primary-button:hover { background: #0077b6; }
 .db-nav-item.active,

@@ -62,12 +62,9 @@
 .brand-icon {
   width: 34px;
   height: 34px;
-  display: grid;
-  place-items: center;
+  display: block;
+  object-fit: contain;
   border-radius: 10px;
-  background: var(--primary);
-  color: #fff;
-  font-size: 21px;
 }
 
 .brand-highlight {
@@ -207,6 +204,20 @@
   align-items: center;
   gap: 9px;
   margin-bottom: 25px;
+}
+
+.hero-view-note {
+  display: inline-flex;
+  align-items: center;
+  margin-bottom: 14px;
+  padding: 7px 11px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.2;
 }
 
 .status-dot {

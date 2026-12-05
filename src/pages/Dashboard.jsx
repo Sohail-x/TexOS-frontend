@@ -659,7 +659,7 @@ export default function Dashboard({ authenticatedAccount = null }) {
     <div className="texos-dashboard" data-theme={theme}>
       <aside className={`db-sidebar ${mobileNavOpen ? "db-sidebar-open" : ""}`}>
         <a className="db-brand" href="/dashboard" aria-label="TexOS dashboard">
-          <span className="db-brand-mark">T</span><span>Tex<span>OS</span></span>
+          <img className="db-brand-mark" src="/favicon.png" alt="TexOS" /><span>Tex<span>OS</span></span>
         </a>
         <p className="db-nav-label">WORKSPACE</p>
         <nav className="db-nav">

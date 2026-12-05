@@ -178,6 +178,7 @@ useEffect(() => {
         {expiredMessage && <div role="alert" className="subscription-expired-banner">Your TexOS subscription has expired. Please choose a subscription plan to continue using TexOS.</div>}
         <section className="hero" id="home">
           <div className="hero-content">
+            <div className="hero-view-note">Best View in Laptop or Computer</div>
             <div className="eyebrow">
               <span className="status-dot"></span>THE RESTAURANT OPERATING SYSTEM
             </div>

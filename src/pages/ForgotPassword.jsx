@@ -36,7 +36,7 @@ export default function ForgotPassword() {
     <div className="auth-page" data-theme={theme}>
       <header className="auth-header">
         <Link to="/" className="brand">
-          <span className="brand-icon">T</span>
+          <img className="brand-icon" src="/favicon.png" alt="TexOS" />
           <span>
             Tex<span className="brand-highlight">OS</span>
           </span>

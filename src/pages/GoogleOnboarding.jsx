@@ -49,7 +49,7 @@ export default function GoogleOnboarding() {
 
   return (
     <div className="auth-page" data-theme={localStorage.getItem("texos-theme") || "light"}>
-      <header className="auth-header"><Link to="/" className="brand"><span className="brand-icon">T</span><span>Tex<span className="brand-highlight">OS</span></span></Link></header>
+      <header className="auth-header"><Link to="/" className="brand"><img className="brand-icon" src="/favicon.png" alt="TexOS" /><span>Tex<span className="brand-highlight">OS</span></span></Link></header>
       <main className="auth-container">
         <div className="auth-card">
           <span className="section-kicker">ONE LAST STEP</span>

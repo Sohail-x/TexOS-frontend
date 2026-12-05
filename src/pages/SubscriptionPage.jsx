@@ -188,7 +188,7 @@ export default function SubscriptionPage({ embedded = false }) {
   return (
     <div className={embedded ? "app subscription-embedded" : "app subscription-page"} data-theme={localStorage.getItem("texos-theme") || "light"}>
       {!embedded && <header className="navbar">
-        <Link className="brand" to="/"><span className="brand-icon">T</span><span>Tex<span className="brand-highlight">OS</span></span></Link>
+        <Link className="brand" to="/"><img className="brand-icon" src="/favicon.png" alt="TexOS" /><span>Tex<span className="brand-highlight">OS</span></span></Link>
         <div className="nav-actions">{authenticated
           ? <Link className="theme-toggle" to="/dashboard">Dashboard</Link>
           : <Link className="theme-toggle" to="/login">Log in</Link>}</div>

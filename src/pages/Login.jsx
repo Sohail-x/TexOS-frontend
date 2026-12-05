@@ -53,7 +53,7 @@ export default function Login() {
   return (
     <div className="auth-page" data-theme={theme}>
       <header className="auth-header">
-        <Link to="/" className="brand"><span className="brand-icon">T</span><span>Tex<span className="brand-highlight">OS</span></span></Link>
+        <Link to="/" className="brand"><img className="brand-icon" src="/favicon.png" alt="TexOS" /><span>Tex<span className="brand-highlight">OS</span></span></Link>
         <div className="auth-header-actions">
           <Link to="/" className="auth-home-btn">← Home</Link>
           <button className="theme-toggle theme-icon-button" type="button" onClick={toggleTheme}

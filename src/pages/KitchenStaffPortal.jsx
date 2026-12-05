@@ -152,7 +152,7 @@ export default function KitchenStaffPortal() {
       {theme === "dark" ? "☀" : "☾"}
     </button>
     <form className="kitchen-staff-card" onSubmit={verify}>
-      <span className="kitchen-staff-brand">T</span>
+      <img className="kitchen-staff-brand" src="/favicon.png" alt="TexOS" />
       <p className="kitchen-staff-eyebrow">TEXOS KITCHEN</p>
       <h1>Kitchen Staff Access</h1>
       <p>Enter the one-time access code provided by your restaurant owner.</p>
