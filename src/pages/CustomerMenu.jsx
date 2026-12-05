@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import "./CustomerMenu.css";
 import { Client } from "@stomp/stompjs";
 import { shortOrderId } from "./restaurantApi";
+import { getGstin, getTaxLines } from "./billingTax";
 import { safeExternalUrl, safeImageUrl } from "./safeUrl";
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || "http://localhost:8080").replace(/\/$/, "");
@@ -641,6 +642,9 @@ function CustomerBillModal({
         <button className="cm-close" onClick={onClose} aria-label="Close bill">×</button>
         <span className="cm-eyebrow">CUSTOMER BILL</span>
         <h2>{bill?.restaurantName || "Your bill"}</h2>
+        {getGstin(bill?.gstin, bill?.restaurantGstin) && (
+          <p className="cm-modal-muted">GSTIN: {getGstin(bill.gstin, bill.restaurantGstin)}</p>
+        )}
         {loading ? (
           <p className="cm-modal-muted">Loading your latest bill…</p>
         ) : error ? (
@@ -663,12 +667,13 @@ function CustomerBillModal({
               <span>Subtotal</span>
               <strong>{money(bill.subtotal)}</strong>
             </div>
-            {Number(bill.taxAmount) > 0 && (
-              <div className="receipt-row">
-                <span>Tax</span>
-                <strong>{money(bill.taxAmount)}</strong>
-              </div>
-            )}
+            {getTaxLines(bill.taxAmount, bill.taxRate, getGstin(bill.gstin, bill.restaurantGstin))
+              .map((line) => (
+                <div className="receipt-row" key={line.label}>
+                  <span>{line.label}</span>
+                  <strong>{money(line.amount)}</strong>
+                </div>
+              ))}
             {Number(bill.serviceChargeAmount) > 0 && (
               <div className="receipt-row">
                 <span>Service charge</span>

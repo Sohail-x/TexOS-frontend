@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { API_BASE, apiFetch, requireRestaurantId, shortOrderId, useActiveRestaurantId } from "./restaurantApi";
+import { getGstin, getTaxLines } from "./billingTax";
 import "./BillingManagement.css";
 
 
@@ -566,7 +567,10 @@ export default function BillingManagement() {
     }));
   };
   const billItems = selectedBill?.items || selectedBill?.orderItems || selectedBill?.order?.items || [];
-
+  const billGstin = getGstin(selectedBill?.gstin, selectedBill?.restaurantGstin, settings.gstin);
+  const receiptGstin = getGstin(selectedReceipt?.restaurantGstin, selectedReceipt?.gstin, settings.gstin);
+  const billTaxLines = getTaxLines(selectedBill?.taxAmount, selectedBill?.taxRate, billGstin);
+  const receiptTaxLines = getTaxLines(selectedReceipt?.taxAmount, selectedReceipt?.taxRate, receiptGstin);
 
   return (
     <section className="bill-page">
@@ -745,10 +749,10 @@ export default function BillingManagement() {
         <section className="bill-modal" role="dialog" aria-modal="true" aria-label="Order bill">
           <button className="bill-modal-close" onClick={() => { setSelectedBill(null); setSelectedReceipt(null); setBillError(""); }} aria-label="Close">×</button>
           {billLoading ? <div className="bill-empty">Loading bill…</div> : billError ? <div className="bill-alert bill-alert-error">No Bill for Canceled Order : {billError}</div> : selectedBill && <>
-            <div className="bill-print-area"><div className="bill-receipt-head"><h2>{selectedBill.restaurantName || "Restaurant"} Bill</h2><p>Order IDs: {(selectedBill.orderNumbers?.length ? selectedBill.orderNumbers : [selectedBill.orderNumber]).map((number, index) => shortOrderId(number, selectedBill.orderIds?.[index])).join(", ")}</p><p>Bill ID: {selectedBill.billNumber || "—"}</p>{(selectedBill.gstin || selectedBill.restaurantGstin) && <p>GSTIN: {selectedBill.gstin || selectedBill.restaurantGstin}</p>}</div>
+            <div className="bill-print-area"><div className="bill-receipt-head"><h2>{selectedBill.restaurantName || "Restaurant"} Bill</h2><p>Order IDs: {(selectedBill.orderNumbers?.length ? selectedBill.orderNumbers : [selectedBill.orderNumber]).map((number, index) => shortOrderId(number, selectedBill.orderIds?.[index])).join(", ")}</p><p>Bill ID: {selectedBill.billNumber || "—"}</p>{billGstin && <p>GSTIN: {billGstin}</p>}</div>
               <div className="bill-receipt-meta"><span>Date</span><strong>{formatDate(selectedBill.billDate || selectedBill.createdAt)}</strong></div>
               {billItems.length > 0 && <table className="bill-receipt-items"><thead><tr><th>Item</th><th>Qty</th><th>Amount</th></tr></thead><tbody>{billItems.map((item, index) => <tr key={item.id || index}><td>{item.itemName || item.name || "Item"}{item.customization && <small className="bill-item-customization">Request: {item.customization}</small>}</td><td>{item.quantity || 1}</td><td>{money(item.lineTotal ?? item.totalPrice ?? item.unitPrice)}</td></tr>)}</tbody></table>}
-              <div className="bill-receipt-totals"><p><span>Subtotal</span><strong>{money(selectedBill.subtotal)}</strong></p><p><span>Tax</span><strong>{money(selectedBill.taxAmount)}</strong></p><p><span>Service charge</span><strong>{money(selectedBill.serviceChargeAmount)}</strong></p>{Number(selectedBill.rewardDiscountAmount) > 0 && <p><span>Cashback applied</span><strong>−{money(selectedBill.rewardDiscountAmount)}</strong></p>}<p className="bill-grand-total"><span>Total</span><strong>{money(selectedBill.totalAmount)}</strong></p></div>
+              <div className="bill-receipt-totals"><p><span>Subtotal</span><strong>{money(selectedBill.subtotal)}</strong></p>{billTaxLines.map((line) => <p key={line.label}><span>{line.label}</span><strong>{money(line.amount)}</strong></p>)}<p><span>Service charge</span><strong>{money(selectedBill.serviceChargeAmount)}</strong></p>{Number(selectedBill.rewardDiscountAmount) > 0 && <p><span>Cashback applied</span><strong>−{money(selectedBill.rewardDiscountAmount)}</strong></p>}<p className="bill-grand-total"><span>Total</span><strong>{money(selectedBill.totalAmount)}</strong></p></div>
               <div className="bill-receipt-foot">Payment status: {selectedBill.paymentStatus || selectedBill.order?.paymentStatus || "See order details"}</div>
             </div><div className="bill-modal-actions"><button className="bill-primary" onClick={() => printBill(billPaperSize)}>Print bill</button></div>
           </>}
@@ -759,7 +763,7 @@ export default function BillingManagement() {
                 <h2>{selectedReceipt.restaurantName || "Restaurant"}</h2>
                 {selectedReceipt.restaurantAddress && <p>{selectedReceipt.restaurantAddress}</p>}
                 {selectedReceipt.restaurantPhone && <p>{selectedReceipt.restaurantPhone}</p>}
-                {selectedReceipt.restaurantGstin && <p>GSTIN: {selectedReceipt.restaurantGstin}</p>}
+                {receiptGstin && <p>GSTIN: {receiptGstin}</p>}
                 <small>Receipt {selectedReceipt.receiptNumber}</small>
               </div>
               <div className="bill-receipt-meta"><span>Paid</span><strong>{formatDate(selectedReceipt.paymentDate)}</strong></div>
@@ -769,7 +773,7 @@ export default function BillingManagement() {
               <table className="bill-receipt-items"><thead><tr><th>Item</th><th>Qty</th><th>Amount</th></tr></thead><tbody>
                 {(selectedReceipt.items || []).map((item, index) => <tr key={`${item.name}-${index}`}><td>{item.name}{item.customization && <small className="bill-item-customization">Request: {item.customization}</small>}</td><td>{item.quantity}</td><td>{money(item.lineTotal)}</td></tr>)}
               </tbody></table>
-              <div className="bill-receipt-totals">{selectedReceipt.subtotal != null && <p><span>Subtotal</span><strong>{money(selectedReceipt.subtotal)}</strong></p>}{Number(selectedReceipt.taxAmount) > 0 && <p><span>Tax</span><strong>{money(selectedReceipt.taxAmount)}</strong></p>}{Number(selectedReceipt.serviceChargeAmount) > 0 && <p><span>Service charge</span><strong>{money(selectedReceipt.serviceChargeAmount)}</strong></p>}<p><span>Payment method</span><strong>{selectedReceipt.paymentMethod || "—"}</strong></p><p><span>Reference</span><strong>{selectedReceipt.paymentReference || "—"}</strong></p>{Number(selectedReceipt.rewardPointsUsed) > 0 && <p><span>Reward points used</span><strong>{selectedReceipt.rewardPointsUsed}</strong></p>}{Number(selectedReceipt.rewardDiscountAmount) > 0 && <p><span>Reward discount</span><strong>−{money(selectedReceipt.rewardDiscountAmount)}</strong></p>}<p className="bill-grand-total"><span>Total paid</span><strong>{money(selectedReceipt.totalAmount)}</strong></p></div>
+              <div className="bill-receipt-totals">{selectedReceipt.subtotal != null && <p><span>Subtotal</span><strong>{money(selectedReceipt.subtotal)}</strong></p>}{receiptTaxLines.map((line) => <p key={line.label}><span>{line.label}</span><strong>{money(line.amount)}</strong></p>)}{Number(selectedReceipt.serviceChargeAmount) > 0 && <p><span>Service charge</span><strong>{money(selectedReceipt.serviceChargeAmount)}</strong></p>}<p><span>Payment method</span><strong>{selectedReceipt.paymentMethod || "—"}</strong></p><p><span>Reference</span><strong>{selectedReceipt.paymentReference || "—"}</strong></p>{Number(selectedReceipt.rewardPointsUsed) > 0 && <p><span>Reward points used</span><strong>{selectedReceipt.rewardPointsUsed}</strong></p>}{Number(selectedReceipt.rewardDiscountAmount) > 0 && <p><span>Reward discount</span><strong>−{money(selectedReceipt.rewardDiscountAmount)}</strong></p>}<p className="bill-grand-total"><span>Total paid</span><strong>{money(selectedReceipt.totalAmount)}</strong></p></div>
               <div className="bill-receipt-foot">Payment status: {selectedReceipt.paymentStatus}</div>
             </div>
             <div className="bill-modal-actions bill-receipt-actions">
